@@ -1,0 +1,7 @@
+{
+ "title": "The project's rows of the Cowork Panel Table",
+ "purpose": "This project's part of the panel table: which code files make each Block (rows_code, audit B14), the exceptions agreed with the operator for this project's steps, the older bare run buttons still allowed. The kit's table (common\\cowork_ui\\panel_table.json) holds the standard; the rules engine and the audit read both.",
+ "rows_code": {"X1": ["example/ex_steps.py", "example/ex_x1_read.py"], "X2": ["example/ex_steps.py", "example/ex_x2_summary.py"]},
+ "exceptions": [],
+ "legacy_bare_runs": []
+}

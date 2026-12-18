@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>City DSM 3D viewer</title>
+<link rel="stylesheet" href="potree/build/potree/potree.css">
+<link rel="stylesheet" href="potree/libs/jquery-ui/jquery-ui.min.css">
+<link rel="stylesheet" href="potree/libs/openlayers3/ol.css">
+<link rel="stylesheet" href="potree/libs/spectrum/spectrum.css">
+<link rel="stylesheet" href="potree/libs/jstree/themes/mixed/style.css">
+<style>
+  body { margin: 0; background: #1b1b1b; }
+  #bar { position: absolute; z-index: 10; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.65);
+         color: #fff; font: 13px Segoe UI, sans-serif; padding: 6px 10px; border-radius: 6px; }
+  #bar button { margin-left: 6px; }
+  #layers { position: absolute; z-index: 10; top: 52px; right: 10px; background: rgba(0,0,0,.7); color: #fff;
+            font: 13px Segoe UI, sans-serif; padding: 8px 10px; border-radius: 6px; min-width: 250px; }
+  #layers .grp { color: #bbb; font-size: 11px; margin: 6px 0 2px; text-transform: uppercase; letter-spacing: .5px; }
+  #layers label { cursor: pointer; }
+  #layers .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  #layers select { margin-left: auto; font-size: 12px; }
+  #layers .hint { color: #aaa; font-size: 11px; margin-top: 6px; max-width: 260px; }
+  #legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px;
+                vertical-align: -2px; border: 1px solid rgba(255,255,255,.3); }
+  #legend .t { font-weight: 600; margin-top: 6px; }
+  #legend div { font-size: 12px; line-height: 17px; }
+  .hdr { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+  .hdr button { background: #444; color: #fff; border: 1px solid #777; border-radius: 3px; width: 22px; height: 18px;
+                line-height: 14px; padding: 0; cursor: pointer; font-size: 13px; }
+  #layers .note { color: #ffd54f; font-size: 12px; margin-top: 6px; max-width: 260px; }
+  /* 2026-12-05: the item's label never blocks the mouse (zoom / double-click on the item itself) */
+  #potree_annotation_container .annotation, #potree_annotation_container .annotation * { pointer-events: none !important; }
+</style>
+</head>
+<body>
+<script src="potree/libs/jquery/jquery-3.1.1.min.js"></script>
+<script src="potree/libs/spectrum/spectrum.js"></script>
+<script src="potree/libs/jquery-ui/jquery-ui.min.js"></script>
+<script src="potree/libs/other/BinaryHeap.js"></script>
+<script src="potree/libs/tween/tween.min.js"></script>
+<script src="potree/libs/d3/d3.js"></script>
+<script src="potree/libs/proj4/proj4.js"></script>
+<script src="potree/libs/openlayers3/ol.js"></script>
+<script src="potree/libs/i18next/i18next.js"></script>
+<script src="potree/libs/jstree/jstree.js"></script>
+<script src="potree/build/potree/potree.js"></script>
+<script src="potree/libs/plasio/js/laslaz.js"></script>
+
+<div class="potree_container" style="position:absolute;width:100%;height:100%;left:0;top:0;">
+  <div id="potree_render_area"></div>
+  <div id="potree_sidebar_container"></div>
+</div>
+<div id="bar"><span id="where">Waiting for a spot from the panel or QGIS (right-click an item: Show here in 3D)</span>
+  <button id="clip">Show all (not just the item)</button></div>
+<div id="layers"><div class="hdr" style="margin-top:0"><b>Layers</b>
+  <button id="min_all" title="Minimise / restore the layer box">&minus;</button></div><div id="lbody"><div id="lrows"></div>
+  <div class="hint">Surfaces lie at about the same height: ticking one unticks the others (Shift+tick keeps them, to
+  compare). The step of each spot sets the starting ticks; within a step your ticks stay.</div>
+  <div class="note" id="lnote"></div>
+  <div class="hdr"><b>Legend</b><button id="min_leg" title="Collapse / expand the legend">&minus;</button></div>
+  <div id="legend"></div></div></div>
+
+<script type="module">
+  import * as THREE from "./potree/libs/three.js/build/three.module.js";
+  // the page of potree_view.py: loads the layers in clouds.json, colours classes as QGIS does, and flies to each
+  // new goto.json (written by 'potree_view.py goto') - checked every second
+  const viewer = new Potree.Viewer(document.getElementById("potree_render_area"));
+  window.viewer = viewer;
+  viewer.setEDLEnabled(true);
+  viewer.setFOV(60);
+  viewer.setPointBudget(6_000_000);
+  viewer.setMinNodeSize(20);   // 2026-12-06: 12 drew > 2048 nodes in one cloud (adaptive size table overflow)
+  // 2026-12-05: the mouse wheel. Potree 1.8 listens only to the old "mousewheel" event, which current Chrome / Brave
+  // no longer send: the wheel did nothing. The page takes the standard "wheel" event instead, one Potree step (10 %)
+  // per notch (a fast scroll or touchpad sends several notches in one event), and cancels it so no browser that
+  // still sends the old event zooms twice.
+  // Potree also learns the mouse position only from mousemove; a click or wheel without a move first (the app's
+  // browser pane, a pen, a touch screen) aimed at the old position. Each press / double-click / wheel now sets it.
+  for (const t of ["mousedown", "dblclick", "wheel"])
+    viewer.renderer.domElement.addEventListener(t, (e) => {
+      const r = viewer.renderer.domElement.getBoundingClientRect();
+      if (viewer.inputHandler && viewer.inputHandler.mouse) viewer.inputHandler.mouse.set(e.clientX - r.left, e.clientY - r.top);
+    }, {capture: true, passive: true});
+  viewer.renderer.domElement.addEventListener("wheel", (e) => {
+    const ih = viewer.inputHandler;
+    if (!ih || !ih.onMouseWheel || !e.deltaY) return;
+    e.preventDefault();
+    const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 800 : e.deltaY;   // lines / pages
+    const n = Math.max(1, Math.min(10, Math.round(Math.abs(px) / 100)));
+    for (let k = 0; k < n; k++) ih.onMouseWheel({wheelDelta: -Math.sign(e.deltaY) * 120, preventDefault() { }});
+  }, {passive: false});
+  viewer.setBackground("gradient");
+  try { viewer.compass.setVisible(true); } catch (e) { }   // 2026-12-04 (operator): a north arrow for orientation
+  viewer.loadGUI(() => { viewer.setLanguage("en"); $("#menu_tools").next().show(); });
+
+  const man = await (await fetch("clouds.json", {cache: "no-store"})).json();
+  const cls = {};
+  for (const [k, v] of Object.entries(man.classes || {})) {
+    const c = v.color; const r = parseInt(c.slice(1, 3), 16) / 255, g = parseInt(c.slice(3, 5), 16) / 255,
+          b = parseInt(c.slice(5, 7), 16) / 255;
+    cls[k] = {visible: true, name: v.name, color: [r, g, b, 1]};
+  }
+  cls["DEFAULT"] = {visible: true, name: "other", color: [0.6, 0.6, 0.6, 1]};
+  viewer.setClassifications(cls);
+
+  const clouds = {}, meta = {};
+  for (const L of man.layers) {
+    const e = await Potree.loadPointCloud(L.url, L.title);
+    const pc = e.pointcloud;
+    // size and sizing: the "Point size" controls in the layer box (applyLook)
+    pc.material.activeAttributeName = L.colour;
+    pc.material.gradient = Potree.Gradients.RAINBOW;      // replaced at the first spot: water blue, ground brown
+    pc.visible = L.visible;
+    viewer.scene.addPointCloud(pc);
+    (clouds[L.name] = clouds[L.name] || []).push(pc);
+    meta[L.name] = meta[L.name] || L;
+  }
+
+  // ---- the layer box (2026-12-04, operator): every layer always tickable; surfaces one at a time (Shift: more)
+  const rows = document.getElementById("lrows");
+  const ui = {};
+  const setVis = (n, on) => { (clouds[n] || []).forEach(pc => pc.visible = on); if (ui[n]) ui[n].cb.checked = on; };
+  const setCol = (n, a) => { (clouds[n] || []).forEach(pc => pc.material.activeAttributeName = a);
+                             if (ui[n] && ui[n].sel) ui[n].sel.value = a; };
+  for (const grp of ["points", "surface"]) {
+    const names = Object.keys(meta).filter(n => (meta[n].group || (n.startsWith("d1") ? "points" : "surface")) === grp);
+    if (!names.length) continue;
+    const h = document.createElement("div"); h.className = "grp";
+    h.textContent = grp === "points" ? "Point cloud" : "Surfaces (1 m points)"; rows.appendChild(h);
+    for (const n of names) {
+      const L = meta[n], r = document.createElement("div"); r.className = "row";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = L.visible; cb.id = "cb_" + n;
+      const lb = document.createElement("label"); lb.htmlFor = cb.id; lb.textContent = L.title.replace(/ \[.*\]$/, "");
+      r.appendChild(cb); r.appendChild(lb);
+      let sel = null;
+      const ch = L.choices || [[L.colour, ""]];
+      if (ch.length > 1) {
+        sel = document.createElement("select");
+        for (const [att, txt] of ch) { const o = document.createElement("option"); o.value = att; o.textContent = txt;
+                                      sel.appendChild(o); }
+        sel.value = L.colour; sel.onchange = () => setCol(n, sel.value); r.appendChild(sel);
+      } else if (ch[0][1]) { const sp = document.createElement("span"); sp.style.marginLeft = "auto";
+        sp.style.color = "#bbb"; sp.textContent = ch[0][1]; r.appendChild(sp); }
+      cb.onclick = (ev) => {
+        if (cb.checked && grp === "surface" && !ev.shiftKey)
+          for (const o of Object.keys(ui)) if (o !== n && ui[o].grp === "surface") setVis(o, false);
+        setVis(n, cb.checked);
+      };
+      ui[n] = {cb, sel, grp};
+      rows.appendChild(r);
+    }
+  }
+  // ---- point size (2026-12-05, operator): one control per group, for all its clouds at once (D1 is 13 blocks,
+  // each with its own size in Potree's Scene list). Adaptive: points shrink as finer levels load (size = share of the
+  // gap to the neighbours, capped in pixels); Fixed: the same pixels at any distance. Remembered in this browser.
+  const SIZE = {points: {adaptive: [0.35, 0.05, 1.5, 0.05], fixed: [2, 0.5, 8, 0.5], max: 3},
+                surface: {adaptive: [1, 0.1, 1.5, 0.05], fixed: [3, 0.5, 8, 0.5], max: 50}};
+  const grpOf = n => meta[n].group || (n.startsWith("d1") ? "points" : "surface");
+  const look = {};
+  const keyOf = (g, k) => `dsm3d_${g}_${k}`;
+  const remembered = (g, k, d) => { try { const v = localStorage.getItem(keyOf(g, k)); return v == null ? d : v; }
+                                    catch (e) { return d; } };
+  const remember = (g, k, v) => { try { localStorage.setItem(keyOf(g, k), String(v)); } catch (e) { } };
+  function applyLook(g) {
+    const L = look[g];
+    for (const n of Object.keys(meta)) if (grpOf(n) === g) (clouds[n] || []).forEach(pc => {
+      pc.material.pointSizeType = L.mode === "fixed" ? Potree.PointSizeType.FIXED : Potree.PointSizeType.ADAPTIVE;
+      pc.material.size = L.size;
+      pc.material.minSize = 1;
+      pc.material.maxSize = L.mode === "fixed" ? 50 : SIZE[g].max;
+    });
+  }
+  {
+    const h = document.createElement("div"); h.className = "grp"; h.textContent = "Point size"; rows.appendChild(h);
+    for (const g of ["points", "surface"]) {
+      if (!Object.keys(meta).some(n => grpOf(n) === g)) continue;
+      const mode = remembered(g, "mode", "adaptive") === "fixed" ? "fixed" : "adaptive";
+      look[g] = {mode, size: parseFloat(remembered(g, "size_" + mode, SIZE[g][mode][0]))};
+      const r = document.createElement("div"); r.className = "row";
+      const lb = document.createElement("span"); lb.textContent = g === "points" ? "Point cloud" : "Surfaces";
+      lb.style.minWidth = "72px";
+      const sl = document.createElement("input"); sl.type = "range"; sl.style.width = "90px";
+      const val = document.createElement("span"); val.style.minWidth = "38px"; val.style.color = "#bbb";
+      const md = document.createElement("select");
+      for (const [v, t] of [["adaptive", "adaptive"], ["fixed", "fixed px"]]) {
+        const o = document.createElement("option"); o.value = v; o.textContent = t; md.appendChild(o); }
+      const show = () => { const [, lo, hi, st] = SIZE[g][look[g].mode];
+        sl.min = lo; sl.max = hi; sl.step = st; sl.value = look[g].size; md.value = look[g].mode;
+        val.textContent = look[g].mode === "fixed" ? `${look[g].size} px` : `${look[g].size}`; };
+      sl.oninput = () => { look[g].size = parseFloat(sl.value); remember(g, "size_" + look[g].mode, look[g].size);
+                           show(); applyLook(g); };
+      md.onchange = () => { look[g].mode = md.value; remember(g, "mode", md.value);
+        look[g].size = parseFloat(remembered(g, "size_" + md.value, SIZE[g][md.value][0])); show(); applyLook(g); };
+      r.appendChild(lb); r.appendChild(sl); r.appendChild(val); r.appendChild(md); rows.appendChild(r);
+      show(); applyLook(g);
+    }
+    const r = document.createElement("div"); r.className = "row";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_edl";
+    cb.checked = remembered("view", "edl", "0") === "1";
+    const lb = document.createElement("label"); lb.htmlFor = cb.id; lb.textContent = "Edge shading (Eye-Dome Lighting)";
+    cb.onclick = () => { viewer.setEDLEnabled(cb.checked); remember("view", "edl", cb.checked ? "1" : "0"); };
+    viewer.setEDLEnabled(cb.checked);
+    r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
+  }
+  // ---- the HEC-RAS features (2026-12-04): the register's lines and outlines, 0.4 m above DSM v1, QGIS's colours
+  const feat = {objs: [], layers: {}};
+  try {
+    const fj = await (await fetch("features.json", {cache: "no-store"})).json();
+    const byLayer = {};
+    for (const f of (fj.features || [])) (byLayer[f.layer] = byLayer[f.layer] || {title: f.title, colour: f.colour,
+                                                                                 items: []}).items.push(f);
+    for (const [lay, L] of Object.entries(byLayer)) {
+      const pos = [];
+      for (const f of L.items) for (const part of f.xyz) for (let i = 0; i + 1 < part.length; i++)
+        pos.push(...part[i], ...part[i + 1]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: L.colour, depthTest: false}));
+      ln.renderOrder = 10; ln.visible = false; ln.frustumCulled = false;
+      viewer.scene.scene.add(ln);
+      feat.objs.push(ln); feat.layers[lay] = {title: L.title, colour: L.colour, n: L.items.length};
+    }
+    if (feat.objs.length) {
+      const h = document.createElement("div"); h.className = "grp"; h.textContent = "HEC-RAS"; rows.appendChild(h);
+      const r = document.createElement("div"); r.className = "row";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_features";
+      const lb = document.createElement("label"); lb.htmlFor = cb.id;
+      lb.textContent = `HEC-RAS features (${(fj.features || []).length})`;
+      r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
+      feat.cb = cb;
+      cb.onclick = () => { feat.objs.forEach(o => o.visible = cb.checked); legend(); };
+    }
+  } catch (e) { console.warn("HEC-RAS features not loaded", e); }
+  const showFeatures = (on) => { if (feat.cb) { feat.cb.checked = on; feat.objs.forEach(o => o.visible = on); } };
+
+  // ---- the change register (2026-12-05): each later change as a label in its state's colour; a list flies there
+  try {
+    const cj = await (await fetch("changes.json", {cache: "no-store"})).json();
+    const chs = (cj.changes || []).filter(c => c.z !== null && c.z !== undefined);
+    if (chs.length) {
+      const h = document.createElement("div"); h.className = "grp"; h.textContent = "Changes (register)";
+      rows.appendChild(h);
+      const r = document.createElement("div"); r.className = "row";
+      const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_changes"; cb.checked = true;
+      const lb = document.createElement("label"); lb.htmlFor = cb.id; lb.textContent = `Show changes (${chs.length})`;
+      const sel = document.createElement("select");
+      const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "fly to..."; sel.appendChild(o0);
+      const ann = [];
+      for (const c of chs) {
+        const a = new Potree.Annotation({position: [c.x, c.y, c.z + 3],
+                                         title: `${c.label} (${c.state})`,
+                                         description: `${c.what || ""}<br>${c.flow}${c.result ? "<br>" + c.result : ""}`});
+        viewer.scene.annotations.add(a);
+        try { const t = a.domElement.find(".annotation-titlebar"); t.css({background: c.colour, color: "#fff"}); }
+        catch (e) { }
+        ann.push(a);
+        const o = document.createElement("option"); o.value = c.id; o.textContent = `${c.label} - ${c.state}`;
+        sel.appendChild(o);
+      }
+      cb.onclick = () => ann.forEach(a => a.visible = cb.checked);
+      sel.onchange = () => {
+        const c = chs.find(x => x.id === sel.value);
+        if (!c) return;
+        try { if (clipOn) clipBtn.onclick(); } catch (e) { }                // the item's clip would hide it
+        viewer.scene.view.setView([c.x, c.y - 70, c.z + 70], [c.x, c.y, c.z]);
+        sel.value = "";
+      };
+      r.appendChild(cb); r.appendChild(lb); r.appendChild(sel); rows.appendChild(r);
+    }
+  } catch (e) { console.warn("change register not loaded", e); }
+
+  // ---- D2's channels (2026-12-06, operator: channel building is a major objective - show them as vectors, worked on
+  // or approved, as in QGIS): wide lines at the burned bed, crossings as points, coloured by where each one stands;
+  // re-read every 10 s, so a mark in the panel or in QGIS recolours them
+  const chan = {objs: {}, data: null, stamp: null, through: false, on: {}};
+  try {
+    const {LineSegments2} = await import("./potree/libs/three.js/lines/LineSegments2.js");
+    const {LineSegmentsGeometry} = await import("./potree/libs/three.js/lines/LineSegmentsGeometry.js");
+    const {LineMaterial} = await import("./potree/libs/three.js/lines/LineMaterial.js");
+    const ORDER = {waiting: 0, field: 1, provisional: 2, yours: 3, map: 4, dropped: 5};
+    const hex = c => [parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255];
+    const mats = [];
+    // 2026-12-06 (operator): blue for the channels, the DSM scales leave blue out. Decided by you: solid blue;
+    // not yet yours: dashed blue with a dot in its status colour at the middle; dropped: thin grey dashed
+    const DONE = {yours: 1, map: 1}, NOTYET = {provisional: 1, waiting: 1, field: 1};
+    function dispose(o) { o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); }); }
+    function lineObj(fs, colour, width, dashed) {
+      const pos = [];
+      for (const f of fs) for (const part of f.xyz) for (let i = 0; i + 1 < part.length; i++)
+        pos.push(...part[i], ...part[i + 1]);
+      if (!pos.length) return null;
+      const r = viewer.renderer.domElement;
+      const geo = new LineSegmentsGeometry(); geo.setPositions(pos);
+      const m = new LineMaterial({color: new THREE.Color(colour), linewidth: width, depthTest: !chan.through,
+                                  transparent: true, dashSize: 4, gapSize: 3, dashScale: 1});
+      if (dashed) { m.dashed = true; m.defines.USE_DASH = ""; m.needsUpdate = true; }
+      m.resolution.set(r.clientWidth, r.clientHeight); mats.push(m);
+      const o = new LineSegments2(geo, m); o.computeLineDistances(); return o;
+    }
+    function dotObj(list, size) {        // [[x,y,z], colour]
+      if (!list.length) return null;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(list.flatMap(p => p[0]), 3));
+      geo.setAttribute("color", new THREE.Float32BufferAttribute(list.flatMap(p => hex(p[1])), 3));
+      return new THREE.Points(geo, new THREE.PointsMaterial({size, sizeAttenuation: false, vertexColors: true,
+                                                             depthTest: !chan.through}));
+    }
+    function draw() {
+      for (const o of Object.values(chan.objs)) { viewer.scene.scene.remove(o); dispose(o); }
+      chan.objs = {}; mats.length = 0;
+      const d = chan.data, S = d.status, BLUE = d.channel || "#1e6fd9", GREY = d.channel_dropped || "#9e9e9e";
+      for (const g of d.groups) {
+        let fs = d.features.filter(f => f.g === g.id);
+        if (!fs.length) continue;
+        const allFs = fs;
+        const o = new THREE.Group();
+        if (g.kind === "line") {
+          const w = g.id === "main" ? 5 : g.id === "canal" ? 2.5 : 3.5;
+          // 2026-12-12: a feature with its own colour (N1's problem classes, as in QGIS) is drawn in it, not in blue
+          const cols = [...new Set(fs.filter(f => f.col).map(f => f.col))];
+          const byCol = fs.filter(f => f.col).length ? cols.flatMap(c => {
+            const q = fs.filter(f => f.col === c);
+            return [lineObj(q.filter(f => DONE[f.status]), c, w, false),
+                    lineObj(q.filter(f => NOTYET[f.status]), "#ffffff", w, false),
+                    lineObj(q.filter(f => NOTYET[f.status]), c, w, true)]; }) : [];
+          fs = fs.filter(f => !f.col);
+          const parts = [...byCol, lineObj(fs.filter(f => DONE[f.status]), BLUE, w, false),
+                         lineObj(fs.filter(f => NOTYET[f.status]), "#ffffff", w, false),   // white under the
+                         lineObj(fs.filter(f => NOTYET[f.status]), BLUE, w, true),        // dashes: gaps show
+                         lineObj(fs.filter(f => f.status === "dropped"), GREY, 1.5, true),
+                         lineObj(fs.filter(f => f.status === "outline"), (S.outline || {}).colour || "#5a3d00", 3, false),
+                         dotObj(allFs.filter(f => NOTYET[f.status] && f.c && f.c.length > 2)
+                                  .map(f => [[f.c[0], f.c[1], f.c[2] + 0.2], S[f.status].colour]), 11)];
+          parts.forEach((p, i) => { if (p) { p.renderOrder = 12 + i; p.frustumCulled = false; o.add(p); } });
+        } else {                            // crossings: points in their status colour
+          const p = dotObj(fs.map(f => [f.p, S[f.status].colour]), 9);
+          if (p) { p.renderOrder = 12; p.frustumCulled = false; o.add(p); }
+        }
+        o.visible = !!chan.on[g.id];
+        viewer.scene.scene.add(o); chan.objs[g.id] = o;
+      }
+      fillList();
+    }
+    window.addEventListener("resize", () => { const r = viewer.renderer.domElement;
+      mats.forEach(m => m.resolution.set(r.clientWidth, r.clientHeight)); });
+    async function load() {
+      const d = await (await fetch("channels.json", {cache: "no-store"})).json();
+      if (!d.features || !d.features.length || d.stamp === chan.stamp) return;
+      chan.stamp = d.stamp; chan.data = d; mats.length = 0; draw();
+    }
+    await load();
+    if (chan.data) {
+      const h = document.createElement("div"); h.className = "grp"; h.textContent = "Channels (D2) and the flood's F1"; rows.appendChild(h);
+      for (const g of chan.data.groups) {
+        const n = chan.data.features.filter(f => f.g === g.id).length;
+        if (!n) continue;
+        const r = document.createElement("div"); r.className = "row";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_ch_" + g.id;
+        const lb = document.createElement("label"); lb.htmlFor = cb.id; lb.textContent = `${g.title} (${n})`;
+        cb.onclick = () => { chan.on[g.id] = cb.checked; if (chan.objs[g.id]) chan.objs[g.id].visible = cb.checked;
+                             fillList(); legend(); };
+        chan.cbs = chan.cbs || {}; chan.cbs[g.id] = cb;
+        r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
+      }
+      const r2 = document.createElement("div"); r2.className = "row";
+      const tb = document.createElement("input"); tb.type = "checkbox"; tb.id = "cb_ch_through";
+      const tl = document.createElement("label"); tl.htmlFor = tb.id; tl.textContent = "Show through trees and roofs";
+      tb.onclick = () => { chan.through = tb.checked; chan.stamp = null; draw(); };
+      r2.appendChild(tb); r2.appendChild(tl); rows.appendChild(r2);
+      const r3 = document.createElement("div"); r3.className = "row";
+      const sel = document.createElement("select"); sel.style.marginLeft = "0"; sel.style.maxWidth = "250px";
+      chan.sel = sel; r3.appendChild(sel); rows.appendChild(r3);
+      const info = document.createElement("div"); info.className = "hint"; info.id = "chan_info"; rows.appendChild(info);
+      sel.onchange = () => {
+        const f = chan.data.features.find(x => x.g + "|" + x.id === sel.value);
+        if (!f) return;
+        const c = f.p || f.c, z = f.p ? f.p[2] : (f.xyz[0][0][2]);
+        try { if (clipOn) clipBtn.onclick(); } catch (e) { }
+        viewer.scene.view.setView([c[0], c[1] - 60, z + 60], [c[0], c[1], z]);
+        const S = chan.data.status[f.status];
+        info.innerHTML = `<b>${f.label}</b><br><span style="color:${S.colour}">■</span> ${S.label}` +
+          (f.info ? `<br>${f.info}` : "") + `<br><button id="chan_qgis">Show in QGIS</button>`;
+        document.getElementById("chan_qgis").onclick = () =>
+          fetch(`qgis_goto?x=${c[0]}&y=${c[1]}&label=${encodeURIComponent(f.label)}`);
+      };
+    }
+    function fillList() {
+      if (!chan.sel || !chan.data) return;
+      const fs = chan.data.features.filter(f => chan.on[f.g] && f.status !== "map" && f.status !== "outline")
+        .sort((a, b) => (ORDER[a.status] - ORDER[b.status]) || a.id.localeCompare(b.id));
+      const waiting = fs.filter(f => ["waiting", "field", "provisional"].includes(f.status)).length;
+      chan.sel.innerHTML = `<option value="">fly to... (${waiting} not yet yours, first)</option>` +
+        fs.slice(0, 600).map(f => `<option value="${f.g}|${f.id}">${f.label.slice(0, 60)} - ` +
+                               `${chan.data.status[f.status].label}</option>`).join("");
+    }
+    window.__chanPreset = (step) => {           // D2 and D7: the channels on; other steps keep the operator's ticks
+      if (!chan.cbs || !/^D2|^D7|^F1/.test(step || "")) return;
+      const ids = /^F1/.test(step) ? ["f1_ch", "f1_ws", "f1_canals", "f1_splits", "f1_points"] : /^N1/.test(step) ? ["n1", "main"] : ["main", "hidden", "canopy", "links", "cross"];
+      for (const id of ids) if (chan.cbs[id] && !chan.cbs[id].checked)
+        chan.cbs[id].click();
+    };
+    window.__chanLegend = () => {
+      if (!chan.data || !Object.values(chan.on).some(Boolean)) return "";
+      const S = chan.data.status, B = chan.data.channel || "#1e6fd9", G = chan.data.channel_dropped || "#9e9e9e";
+      const ln = (c, dash, w) => `<span style="display:inline-block;width:26px;margin-right:6px;vertical-align:middle;` +
+        `border-top:${w}px ${dash ? "dashed" : "solid"} ${c}"></span>`;
+      const dot = c => `<span class="sw" style="background:${c};border-radius:50%"></span>`;
+      return `<div class="t">Channels (D2)</div>` +
+        `<div>${ln(B, false, 4)}decided by you (and mapped canals)</div>` +
+        ["provisional", "waiting", "field"].map(k => `<div>${ln(B, true, 4)}${dot(S[k].colour)}${S[k].label}</div>`).join("") +
+        `<div>${ln(G, true, 2)}${S.dropped.label}</div>` +
+        (S.outline ? `<div>${ln(S.outline.colour, false, 3)}F1: ${S.outline.label}</div>` : "") +
+        ((chan.data.n1_classes || []).length && chan.on.n1 ? `<div class="t">N1 problems on the main channels</div>` +
+          chan.data.n1_classes.map(c => `<div>${ln(c[0], false, 4)}${c[1]}</div>`).join("") : "") +
+        `<div class="t">Crossings (points)</div>` +
+        ["yours", "provisional", "waiting", "field", "dropped"].map(k => `<div>${dot(S[k].colour)}${S[k].label}</div>`).join("");
+    };
+    setInterval(() => load().catch(() => {}), 10000);
+  } catch (e) { console.warn("channels not loaded", e); }
+
+  let presetStep = null;
+  function applyPreset(step) {
+    const pr = (man.presets || {})[step];
+    if (!pr || step === presetStep) return;          // within a step the operator's ticks stay
+    presetStep = step;
+    if (meta.d1_classes) { setVis("d1_classes", true); setCol("d1_classes", pr.points); }
+    for (const o of Object.keys(ui)) if (ui[o].grp === "surface") setVis(o, false);
+    if (pr.surface && meta[pr.surface[0]]) { setVis(pr.surface[0], true); setCol(pr.surface[0], pr.surface[1]); }
+    try { if (window.__chanPreset) window.__chanPreset(step); } catch (e) { }
+  }
+  // ---- the legend: only for what is on (classes / height / change); true colour needs none
+  const LEG = man.legend || {};
+  let groundZ = null;
+  function legend() {
+    const el = document.getElementById("legend"), out = [];
+    const sw = (c, t) => `<div><span class="sw" style="background:${c}"></span>${t}</div>`;
+    const pv = ui.d1_classes && ui.d1_classes.cb.checked ? (ui.d1_classes.sel ? ui.d1_classes.sel.value : "rgba") : null;
+    if (pv === "classification") {
+      out.push(`<div class="t">D1 point classes</div>`);
+      for (const [k, v] of Object.entries(man.classes || {})) out.push(sw(v.color, `${v.name} (${k})`));
+    } else if (pv === "rgba") out.push(`<div class="t">D1 points: the scanner's own colours</div>`);
+    const surf = Object.keys(ui).filter(n => ui[n].grp === "surface" && ui[n].cb.checked);
+    const hgt = surf.filter(n => !(ui[n].sel && ui[n].sel.value === "rgba"));
+    if (hgt.length) {
+      out.push(`<div class="t">Height (${hgt.map(n => meta[n].title).join(", ")}), against the typical ground in the ` +
+               `item's box${groundZ != null ? ` (${groundZ.toFixed(1)} m)` : ""}</div>`);
+      for (const [c, t] of (LEG.height || [])) out.push(sw(c, t));
+    }
+    if (feat.cb && feat.cb.checked) {
+      out.push(`<div class="t">HEC-RAS features</div>`);
+      for (const L of Object.values(feat.layers)) out.push(sw(L.colour, `${L.title} (${L.n})`));
+    }
+    const rgb = surf.filter(n => ui[n].sel && ui[n].sel.value === "rgba");
+    if (rgb.includes("dsm_v1_change")) {
+      out.push(`<div class="t">DSM v1 change against the contractor's DTM</div>`);
+      for (const [c, t] of (LEG.change || [])) out.push(sw(c, t));
+    }
+    const shd = rgb.filter(n => (man.shaded || []).includes(n));   // 2026-12-07: the mountain DEMs' hillshade
+    if (shd.length) {
+      out.push(`<div class="t">Hillshade (${shd.map(n => meta[n].title).join(", ")}): sun from the north-west, 45°</div>`);
+      out.push(sw("#f0f0f0", "slope facing the sun")); out.push(sw("#262626", "slope facing away"));
+    }
+    if (rgb.includes("f4a_removed")) {        // 2026-12-09: what F4a took off the regional surface
+      out.push(`<div class="t">F4a: height taken off the regional surface (shaded for relief)</div>`);
+      for (const [c, t] of (LEG.canopy || [])) out.push(sw(c, t));
+    }
+    if (rgb.includes("d8_water")) out.push(`<div class="t">D8 water: the highest water on the city DSM</div>`);
+    try { if (window.__chanLegend) out.push(window.__chanLegend()); } catch (e) { }
+    el.innerHTML = out.join("");
+  }
+  for (const n of Object.keys(ui)) { ui[n].cb.addEventListener("click", () => setTimeout(legend, 0));
+                                     if (ui[n].sel) ui[n].sel.addEventListener("change", legend); }
+  legend();
+  // minimise buttons (operator 2026-12-04): the legend, and the whole box; remembered in this browser
+  function fold(btn, el, key) {
+    const set = (open) => { el.style.display = open ? "" : "none"; btn.innerHTML = open ? "&minus;" : "+";
+                            try { localStorage.setItem(key, open ? "1" : "0"); } catch (e) { } };
+    let open = true;
+    try { open = localStorage.getItem(key) !== "0"; } catch (e) { }
+    set(open);
+    btn.onclick = () => set(el.style.display === "none");
+  }
+  fold(document.getElementById("min_leg"), document.getElementById("legend"), "dsm3d_legend_open");
+  fold(document.getElementById("min_all"), document.getElementById("lbody"), "dsm3d_layers_open");
+  const note = document.getElementById("lnote");
+  const built = man.built || {};
+  const ages = Object.entries(built).map(([n, b]) => `${(meta[n] || {}).title || n} ${b.date.slice(5)}`);
+  note.textContent = ages.length ? "3D surfaces from: " + ages.join(", ") : "";
+
+  // ---- the clip: the item's box (its outline + margin, turned along it); button: all
+  let box = null, clipOn = true;
+  const clipBtn = document.getElementById("clip");
+  clipBtn.onclick = () => {
+    clipOn = !clipOn;
+    viewer.setClipTask(clipOn ? Potree.ClipTask.SHOW_INSIDE : Potree.ClipTask.NONE);
+    clipBtn.textContent = clipOn ? "Show all (not just the item)" : "Only the item";
+  };
+  let first = null;
+  try { first = await (await fetch("goto.json", {cache: "no-store"})).json(); } catch (e) { }
+  if (!first || !first.id) viewer.fitToScreen();
+
+  let last = null, mark = null, stopped = false;
+  // only the newest viewer tab follows the spots: a newer one tells the older ones to stop
+  try {
+    const bc = new BroadcastChannel("dsm3d");
+    bc.onmessage = (m) => { if (m.data === "newer") { stopped = true;
+      document.getElementById("where").textContent = "This view continues in the newer tab - this one can be closed."; } };
+    bc.postMessage("newer");
+  } catch (e) { }
+  let polls = 0;
+  async function poll() {
+    if (stopped) return;
+    try {
+      if (++polls % 20 === 0) {                      // newer 3D surfaces converted after a rebuild: say so
+        const m2 = await (await fetch("clouds.json", {cache: "no-store"})).json();
+        if (m2.date && m2.date !== man.date)
+          note.textContent = "Newer 3D surfaces are ready (after a rebuild): press F5 to load them.";
+      }
+      const g = await (await fetch("goto.json", {cache: "no-store"})).json();
+      if (g && g.id && g.id !== last) {
+        last = g.id;
+        const z = (g.z ?? 60);
+        if (g.zrange) {
+          const C = Potree.Gradients.RAINBOW[0][1].constructor;          // THREE.Color (bundled in potree.js)
+          const grad = g.scale ? g.scale.map(([t, h]) => [t, new C(h)]) : Potree.Gradients.RAINBOW;
+          for (const pcs of Object.values(clouds)) pcs.forEach(pc => {
+            pc.material.elevationRange = g.zrange; pc.material.gradient = grad; });
+        }
+        if (g.step) applyPreset(g.step);
+        if (g.features) showFeatures(true);
+        groundZ = g.zrange ? g.zrange[0] + 4.0 : null;                  // the scale starts 4 m below the ground
+        legend();
+        if (!box) {
+          box = new Potree.BoxVolume();
+          box.clip = true; box.visible = false;
+          viewer.scene.addVolume(box);
+          viewer.setClipTask(Potree.ClipTask.SHOW_INSIDE);
+        }
+        const B = g.box || {x: g.x, y: g.y, len: 80, wid: 80, ang: 0};
+        box.position.set(B.x, B.y, z + 20);
+        box.rotation.set(0, 0, B.ang);
+        box.scale.set(B.len, B.wid, 200);
+        box.update && box.update();
+        // looked at across the item (from its south side), about 55 degrees down, the box filling the window
+        const S = Math.max(B.len, B.wid * 1.6);
+        let nx = -Math.sin(B.ang), ny = Math.cos(B.ang);                 // the box's cross direction
+        if (ny > 0) { nx = -nx; ny = -ny; }                                // from the south side
+        const d = 0.8 * S;
+        viewer.scene.view.setView([B.x + nx * d, B.y + ny * d, z + 1.06 * S], [B.x, B.y, z]);
+        if (mark) viewer.scene.annotations.remove(mark);
+        mark = new Potree.Annotation({position: [g.x, g.y, z + 4], title: g.label});
+        viewer.scene.annotations.add(mark);
+        document.getElementById("where").textContent = `${g.label}  (${g.x.toFixed(0)}, ${g.y.toFixed(0)})  ` +
+          `${B.len.toFixed(0)} x ${B.wid.toFixed(0)} m` + (g.refresh && g.refresh.startsWith("started") ?
+          "  - newer 3D surfaces are being converted" : "");
+        window.focus();
+      }
+    } catch (e) { /* the server restarts: try again */ }
+    setTimeout(poll, 1000);
+  }
+  poll();
+</script>
+</body>
+</html>

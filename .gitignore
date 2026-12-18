@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+# the example's site: made by example\make_site.py and by running the example
+example/site/
+# generated audit outputs (rerun the checks)
+docs/audits/

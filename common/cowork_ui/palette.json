@@ -1,0 +1,312 @@
+{
+ "_comment": "One palette for QGIS (the listener's styles) and the 3D viewer (Potree), 2026-12-06 (operator: blue is for channels only; the DSM scales leave blue out so the channel vectors stand out; QGIS and Potree consistent). Read by dsm/tools/qgis_listener.py, potree_view.py, channels_3d.py, d6_compare.py.",
+ "channel": "#1e6fd9",
+ "channel_dropped": "#9e9e9e",
+ "status": {
+  "yours": "#2e7d32",
+  "provisional": "#7b4fc9",
+  "waiting": "#ef9f27",
+  "field": "#e24b4a",
+  "dropped": "#9e9e9e"
+ },
+ "status_label": {
+  "yours": "decided by you",
+  "provisional": "provisional (rule / AI agent)",
+  "waiting": "waiting for your mark",
+  "field": "to the field survey",
+  "dropped": "dropped / not a channel"
+ },
+ "channel_style": {
+  "yours": "solid blue",
+  "not_yet": "dashed blue + a dot in the status colour",
+  "dropped": "thin grey dashed"
+ },
+ "height_scale": [
+  [
+   -4.0,
+   "#1b1b1b"
+  ],
+  [
+   -1.2,
+   "#3e3e3e"
+  ],
+  [
+   -1.19,
+   "#6f6f6f"
+  ],
+  [
+   -0.35,
+   "#a2a2a2"
+  ],
+  [
+   -0.34,
+   "#7a4a22"
+  ],
+  [
+   0.6,
+   "#a8743f"
+  ],
+  [
+   0.61,
+   "#4caf50"
+  ],
+  [
+   2.5,
+   "#9ccc3c"
+  ],
+  [
+   2.51,
+   "#f0d000"
+  ],
+  [
+   6.0,
+   "#ff8c00"
+  ],
+  [
+   6.01,
+   "#e8401c"
+  ],
+  [
+   14.0,
+   "#b0000a"
+  ]
+ ],
+ "height_legend": [
+  [
+   "#3e3e3e",
+   "more than 1.2 m below: canal bed, pond"
+  ],
+  [
+   "#8a8a8a",
+   "0.35-1.2 m below: channel edge"
+  ],
+  [
+   "#a8743f",
+   "ground (-0.35 to +0.6 m)"
+  ],
+  [
+   "#4caf50",
+   "0.6-2.5 m above: wall, shed, low roof"
+  ],
+  [
+   "#f0d000",
+   "2.5-6 m above: house"
+  ],
+  [
+   "#e8401c",
+   "more than 6 m above: tall building"
+  ]
+ ],
+ "change": {
+  "lowered_far": "#4e2a0e",
+  "lowered_near": "#b07a46",
+  "same": "#bebebe",
+  "raised_near": "#fc9272",
+  "raised_far": "#a50f15"
+ },
+ "change_legend": [
+  [
+   "#4e2a0e",
+   "lowered by us (2 m or more darkest)"
+  ],
+  [
+   "#bebebe",
+   "same (within 0.3 m)"
+  ],
+  [
+   "#a50f15",
+   "raised by us (2 m or more darkest)"
+  ]
+ ],
+ "height_above_ground_ramp": [
+  "#ffffcc",
+  "#fed976",
+  "#fd8d3c",
+  "#e31a1c",
+  "#800026"
+ ],
+ "class_water": "#4dd0c1",
+ "layer": {
+  "_comment": "single-colour layers (QGIS style 'single:<name>'): no blue - blue is the channels",
+  "findings": "#ff7f00",
+  "sinks": "#b2182b",
+  "burn_check": "#e31a1c",
+  "survey_sites": "#e600c8",
+  "roads": "#4d4d4d",
+  "hecras_import": "#000000",
+  "removed_patches": "#ff00ff",
+  "osm_waterways": "#1e6fd9",
+  "seam_band": "#d95f02",
+  "highlight": "#ffd54f",
+  "split_points": "#b2182b",
+  "flow_points": "#ff7f00",
+  "frontier": "#ff7f00",
+  "flow_paths": "#8c6d31",
+  "rain_gauges": "#6a3d9a",
+  "rain_shares": "#cab2d6",
+  "city_boundary": "#111111",
+  "n1_minor": "#8fb4e3",
+  "n1_route": "#00897b"
+ },
+ "canopy_ramp": [
+  [
+   0.0,
+   "#bebebe",
+   "nothing taken off"
+  ],
+  [
+   1.0,
+   "#ffffcc",
+   "1 m (built-up, scrub)"
+  ],
+  [
+   4.5,
+   "#c2e699",
+   "4.5 m (orchard)"
+  ],
+  [
+   6.0,
+   "#78c679",
+   "6 m (rubber)"
+  ],
+  [
+   10.0,
+   "#31a354",
+   "10 m (forest)"
+  ],
+  [
+   15.0,
+   "#006837",
+   "15 m or more"
+  ]
+ ],
+ "bc_role": {
+  "_comment": "boundary-condition roles of frontier / BC lines (2026-12-10, F4 d results; F5 and F6 use the same): no blue - blue is the channels",
+  "inflow": "#1b9e77",
+  "both ways": "#7570b3",
+  "outflow": "#d95f02",
+  "tiny": "#999999"
+ },
+ "n1_class": {
+  "_comment": "N1 problem classes on the main channels (2026-12-12): the same colour in the panel map, QGIS and 3D",
+  "hidden": "#8e24aa",
+  "unmapped": "#fb8c00",
+  "hump_measured": "#ffb300",
+  "no_ground": "#6d4c41",
+  "building": "#e53935",
+  "road_no_structure": "#d81b60",
+  "road_with_structure": "#00acc1",
+  "mapped_none": "#9e9e9e"
+ },
+ "asprs_classes": {
+  "_comment": "ASPRS point classes (2026-12-15): panel maps; the same colours as classify_panel.CLASS_COLORS and qgis_listener.CLASS_COLORS (to move onto this list)",
+  "1": [
+   "#9e9e9e",
+   "Unassigned"
+  ],
+  "2": [
+   "#a0522d",
+   "Ground"
+  ],
+  "3": [
+   "#b7e4a7",
+   "Low vegetation"
+  ],
+  "4": [
+   "#74c476",
+   "Medium vegetation"
+  ],
+  "5": [
+   "#238b45",
+   "High vegetation"
+  ],
+  "6": [
+   "#e31a1c",
+   "Building"
+  ],
+  "7": [
+   "#ff00ff",
+   "Noise"
+  ],
+  "9": [
+   "#4dd0c1",
+   "Water"
+  ],
+  "17": [
+   "#ff7f00",
+   "Bridge deck"
+  ]
+ },
+ "n1b": {
+  "_comment": "N1b main rain water drainage channels (2026-12-15): channels blue (dark = concrete, light = earth), structures and obstructions not blue",
+  "concrete": "#0d47a1",
+  "earth": "#64b5f6",
+  "connector": "#90caf9",
+  "not": "#bdbdbd",
+  "field": "#e24b4a",
+  "bridge": "#00897b",
+  "culvert": "#ff7f00",
+  "link": "#ad1457",
+  "covered": "#6d4c41",
+  "building": "#e31a1c",
+  "none": "#9e9e9e",
+  "open_bed": "#e31a1c",
+  "open": "#64b5f6",
+  "hump": "#ffb300",
+  "road, no structure": "#ff7f00",
+  "no ground measured": "#9e9e9e",
+  "step_up": "#d81b60",
+  "city_road": "#fdd835",
+  "city_depression": "#a1887f",
+  "depression": "#a1887f",
+  "x3_uphill": "#d81b60",
+  "x3_flat": "#ffb300",
+  "map_reversed": "#00c853",
+  "route_vs_map": "#d500f9",
+  "city_canal_area": "#ff00ff",
+  "city_water": "#4dd0c1",
+  "city_building": "#bdbdbd",
+  "city_edge": "#616161",
+  "x1": "#e65100",
+  "x2": "#827717",
+  "real hump": "#ffb300",
+  "not seen": "#9e9e9e",
+  "narrowing": "#7b1fa2",
+  "perched": "#f06292",
+  "partly": "#ff8a65",
+  "trees": "#2e7d32",
+  "x4": "#ff00ff",
+  "x5": "#5d4037",
+  "verify": "#d50000",
+  "wall": "#263238",
+  "w_your": "#e24b4a",
+  "w_field": "#ff7f00",
+  "w_measured": "#0d47a1",
+  "w_area": "#ff00ff",
+  "w_assumed": "#9e9e9e",
+  "keep": "#3e2723",
+  "dam": "#3e2723",
+  "cut": "#ffb300",
+  "hecras_feature": "#c51162",
+  "walk": "#ff6f00"
+ },
+ "footprint_compare": {
+  "_comment": "2026-12-17, footprint_compare.py: AI extraction against the digitized footprints (status colours: yours = digitized, provisional = AI agent)",
+  "digitized": "#2e7d32",
+  "auto": "#7b4fc9",
+  "auto_only": "#ef9f27",
+  "digitized_only": "#e24b4a",
+  "zone": "#9e9e9e"
+ },
+ "n7_evidence": {
+  "_comment": "N7 culvert evidence pages (2026-12-18): water depth in yellow-brown (blue is for channels only); the canal line in channel blue, the barrel in the link colour",
+  "depth_cmap": "YlOrBr",
+  "full_run": "#ad1457",
+  "unit_test": "#ff7f00",
+  "headwater": "#2e7d32",
+  "tailwater": "#6a1b9a",
+  "invert": "#616161",
+  "canal": "#0d47a1",
+  "barrel": "#ad1457"
+ }
+}

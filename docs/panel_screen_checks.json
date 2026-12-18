@@ -1,0 +1,24 @@
+{
+ "example": {
+  "X1 a": {
+   "date": "2026-12-18 18:33",
+   "ok": true,
+   "note": "panel walk 2026-12-18: map of 40 points, block a done with the count, one build button, Approve framed"
+  },
+  "X1 b": {
+   "date": "2026-12-18 18:33",
+   "ok": true,
+   "note": "panel walk 2026-12-18: Approve the operator's alone, framed red as the next press"
+  },
+  "X2 a": {
+   "date": "2026-12-18 18:33",
+   "ok": true,
+   "note": "panel walk 2026-12-18: locked until X1 is green, the reason on the line"
+  },
+  "X2 b": {
+   "date": "2026-12-18 18:33",
+   "ok": true,
+   "note": "panel walk 2026-12-18: Approve locked until X1 and a are green"
+  }
+ }
+}

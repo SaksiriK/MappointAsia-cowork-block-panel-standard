@@ -1,0 +1,1570 @@
+{
+ "title": "Cowork Panel Table",
+ "version": "3",
+ "date": "2026-12-10",
+ "purpose": "The written table every cowork Block and step is built from and audited against (operator, 2026-12-10: \"I want development to be based on a written table which I can also request to see ... as each block is developed, it can be used to audit to make sure nothing gets forgotten\"). The panel is the interface of the tables; nothing in a panel is decided outside them. The AI agent designs and improves this table as the work goes on; every change is logged below.",
+ "words": [
+  [
+   "Block",
+   "a box of the main diagram (F0, F1 ... / D0, D1 ...): one panel, one approval"
+  ],
+  [
+   "step",
+   "a, b, c ... inside a Block's panel: one piece of work with its state and buttons"
+  ],
+  [
+   "element",
+   "something every Block or step must have (a column of the audit matrix)"
+  ],
+  [
+   "role",
+   "what a button does; its state comes from the interface rules by role"
+  ],
+  [
+   "state",
+   "where a step or Block is; one state function gives it from the status register"
+  ]
+ ],
+ "marks": [
+  [
+   "yes",
+   "present (checked by the tool)"
+  ],
+  [
+   "NO",
+   "missing: to do, or to mark n/a with the reason in the records"
+  ],
+  [
+   "plan",
+   "missing, with a recorded plan (what event or date makes it yes)"
+  ],
+  [
+   "n/a",
+   "not applicable, with the reason (from the definition or the records)"
+  ],
+  [
+   "?",
+   "not known yet (e.g. the panel was not drawn since the check exists)"
+  ],
+  [
+   "todo",
+   "the element exists in the standard but its check is not built yet"
+  ]
+ ],
+ "block_elements": [
+  {
+   "id": "B1",
+   "name": "In the diagram",
+   "what": "the Block is in the workflow's list with id, name and what it does; the overview shows it",
+   "check": "auto:listed",
+   "since": "2026-11-23"
+  },
+  {
+   "id": "B2",
+   "name": "Steps readable",
+   "what": "its steps are declared as data the tools can read (block_defs), not only inside the panel code",
+   "check": "auto:defs",
+   "since": "2026-12-09"
+  },
+  {
+   "id": "B3",
+   "name": "Approve last",
+   "what": "the last step is 'Approve <Block>', always the operator's (AI never)",
+   "check": "auto:approve_last",
+   "since": "2026-12-07"
+  },
+  {
+   "id": "B4",
+   "name": "Step page",
+   "what": "a step page for the operator (docs\\steps\\<Block>_*.md) and its Thai version",
+   "check": "auto:step_page",
+   "since": "2026-12-08"
+  },
+  {
+   "id": "B5",
+   "name": "Manual",
+   "what": "a section in the operator manual names the Block",
+   "check": "auto:manual",
+   "since": "2026-11-23"
+  },
+  {
+   "id": "B6",
+   "name": "Coverage column",
+   "what": "the coverage table (panel_capabilities.md) covers the Block",
+   "check": "auto:coverage",
+   "since": "2026-12-06"
+  },
+  {
+   "id": "B7",
+   "name": "Register agrees",
+   "what": "the dependency audit has no FAIL for the Block; panel, overview and register show one state",
+   "check": "auto:audit",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "B8",
+   "name": "Look and feel",
+   "what": "built on the shared base; the look and feel document matches the code (Cowork Look and Feel)",
+   "check": "auto:look",
+   "since": "2026-12-09"
+  },
+  {
+   "id": "B9",
+   "name": "Situation test",
+   "what": "every row of the interface rules played on the panel and matching",
+   "check": "todo:situation_test",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "B10",
+   "name": "Seen live",
+   "what": "the panel opened on screen after the last change and checked by the AI agent (date in the records)",
+   "check": "record",
+   "since": "2026-12-07"
+  },
+  {
+   "id": "B11",
+   "name": "Scope",
+   "what": "the Block declares whether it is per site (one for every scenario) or per scenario, and its panel names the scenario when it is per scenario",
+   "check": "auto:scope",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "B12",
+   "name": "Standard sections named",
+   "what": "before any panel code, the Block's rows document (docs\\block_rows\\) has a section 'Standard sections applied': each section of the Cowork Panel Standard this Block's steps touch (builds, attention, ways in, review, Thai...) and how it is met. Building a panel starts by reading the standard",
+   "check": "auto:standard_sections",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "B13",
+   "name": "Writer of the city model",
+   "what": "only the Blocks that build the city model (F6a, F6b, F6) have results inside its folder; every other Block hands over a package that one of them writes in",
+   "check": "auto:city_writers",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "B14",
+   "name": "Rows current",
+   "what": "the Block's rows document (docs\\block_rows\\) is changed in the same turn as its code and before it: it is not older than the Block's code. A behaviour is a row first (agreed with the operator), then a situation test, then code; afterwards the rows say what was built and what differs. The audit compares the rows file with the Block's code files (table key 'rows_code')",
+   "check": "auto:rows_current",
+   "since": "2026-12-12"
+  },
+  {
+   "id": "B15",
+   "name": "Buttons from the record, through the table",
+   "what": "every button of the Block's panel gets its state (active / grey and the reason) from ONE place: the rules engine's activation (R-A1-R-A10), reading the steps' records (blocks.json state, the register, the approval) and this table. No other code switches a button: not the footer's own test, not the window's mode (work / reference is itself a state of the table: 'approved', 'approved, waiting for you'), not a lock list. A new rule is a table row first.",
+   "check": "auto:activation_on",
+   "since": "2026-12-15"
+  }
+ ],
+ "step_elements": [
+  {
+   "id": "S1",
+   "name": "Purpose",
+   "what": "why this step, and what it gives the next steps (shown in the step)",
+   "check": "auto:why_gives",
+   "since": "2026-12-06"
+  },
+  {
+   "id": "S2",
+   "name": "State check",
+   "what": "a check that gives the step's state from its files; it may only add detail against the register",
+   "check": "auto:check",
+   "since": "2026-12-06"
+  },
+  {
+   "id": "S3",
+   "name": "Result in the catalog",
+   "what": "what the step makes is in the relationship table (catalog), or the step only decides / reviews",
+   "check": "auto:catalog",
+   "since": "2026-12-08"
+  },
+  {
+   "id": "S4",
+   "name": "Inputs declared",
+   "what": "each result lists the results it is built from (or is a source)",
+   "check": "auto:inputs",
+   "since": "2026-12-08"
+  },
+  {
+   "id": "S5",
+   "name": "Build recorded",
+   "what": "the last build was recorded by the code that made it (panel job or controller run), not only seen",
+   "check": "auto:recorded",
+   "since": "2026-12-09"
+  },
+  {
+   "id": "S6",
+   "name": "Viewers",
+   "what": "QGIS / 3D / QT Modeler declared for the step, or n/a with the reason",
+   "check": "auto:views",
+   "since": "2026-12-07"
+  },
+  {
+   "id": "S7",
+   "name": "AI may do it",
+   "what": "what the AI agent does when asked (ai_action), or 'AI: never' with the reason",
+   "check": "auto:ai",
+   "since": "2026-12-06"
+  },
+  {
+   "id": "S8",
+   "name": "Button roles",
+   "what": "every button the step shows has a role in the interface rules",
+   "check": "auto:roles",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "S9",
+   "name": "One state",
+   "what": "the step's own check and the register agree (no red against the register)",
+   "check": "auto:agree",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "S10",
+   "name": "Results shown",
+   "what": "a step that makes results shows them in its panel (numbers, a table, a picture), not only a file name: its 'shows' says what. A step that declares 'ways' (a model run's results) offers the three ways in: report, viewer and the AI agent's review as a page of its own, asked for when the report is opened (T8); a results table or chart drawn in the panel is a gap (they belong in the report)",
+   "check": "auto:shows",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "S11",
+   "name": "Engine runs are builds",
+   "what": "a step that runs an engine declares builds (§3a): each run shows what it makes, its state and its views. A bare run button in the step's body is a gap; the steps built before this rule are listed in 'legacy_bare_runs' and converted when their Block is detailed",
+   "check": "auto:builds",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "S12",
+   "name": "Checked on screen",
+   "what": "the AI agent looked at the drawn step (a screenshot) against the standard's screen-only rules ('standard_sections' with check 'screen') and recorded it (panel_table.py screen); '?' until then. A step is not reported ready without it",
+   "check": "auto:screen",
+   "since": "2026-12-10"
+  },
+  {
+   "id": "S13",
+   "name": "A build the register allows, or a clear blocker",
+   "what": "every build of the step may run, or is refused only because an EARLIER BLOCK of the same step is not done (the panel says 'waits for'); a refusal caused by another step's input is a gap: the block would need a person to fix something outside it (accept the input as it is, or fix that step). The panel shows a refused build's button disabled with the reason, never a 'Not yet' after the press.",
+   "check": "auto:controller.may",
+   "since": "2026-12-14"
+  },
+  {
+   "id": "S14",
+   "name": "The drawn buttons match the record",
+   "what": "the buttons the step last drew as active (blocks_shown.json) are exactly those the table makes active for the step's recorded state; a button active on screen that the table greys, or a press the record waits for (Accept for 'to accept') that is not drawn active, is a gap. The AI agent's pointer names only a button the record makes active.",
+   "check": "auto:drawn_vs_table",
+   "since": "2026-12-15"
+  },
+  {
+   "id": "S15",
+   "name": "The picture follows the block",
+   "what": "a block that makes or decides something has a picture of its own on the panel map (Panel Standard §3c): its 'picture' (ax, P) draws what it makes, coloured by class or by who decided, with a counted legend, or a 'need ...' hint when not built; or 'n/a: why' when the map cannot show it. The step's draw is the overview (all blocks closed). The Approve block: n/a",
+   "check": "auto:picture",
+   "since": "2026-12-15"
+  }
+ ],
+ "roles": [
+  {
+   "id": "run",
+   "what": "starts the step's work (an engine, a write, a model run)",
+   "match": [
+    "make ",
+    "build",
+    "write",
+    "find",
+    "run",
+    "compute",
+    "trace",
+    "fetch",
+    "rebuild",
+    "propose",
+    "cut ",
+    "burn",
+    "extract",
+    "apply",
+    "check the run",
+    "test",
+    "full run",
+    "short test",
+    "get ",
+    "download",
+    "create",
+    "prepare",
+    "read the run",
+    "measure",
+    "ai built:",
+    "take my edits in",
+    "register"
+   ]
+  },
+  {
+   "id": "look",
+   "what": "shows something; never changes anything",
+   "match": [
+    "show",
+    "open in",
+    "picture",
+    "view",
+    "3d",
+    "qgis",
+    "qt modeler",
+    "the report",
+    "open the report",
+    "open map",
+    "compare",
+    "english",
+    "ภาษาไทย",
+    "เปิดรายงาน",
+    "earlier reviews",
+    "open the review",
+    "เปิดการทบทวน",
+    "next ►",
+    "next stop",
+    "◄ previous",
+    "copy x,y",
+    "copy lat,lon",
+    "previous",
+    "in qgis",
+    "review in qgis",
+    "in 3d",
+    "open the structures",
+    "open the city model",
+    "open the geometry",
+    "open the scenario card",
+    "open the settings file"
+   ]
+  },
+  {
+   "id": "ask-ai",
+   "what": "sends the step to the AI agent",
+   "match": [
+    "ask the ai agent"
+   ]
+  },
+  {
+   "id": "stop-ai",
+   "what": "withdraws a request from the AI agent",
+   "match": [
+    "stop the ai agent"
+   ]
+  },
+  {
+   "id": "accept",
+   "what": "accepts the AI agent's result (or the operator's own result that writes into a model)",
+   "match": [
+    "accept"
+   ]
+  },
+  {
+   "id": "send-back",
+   "what": "returns the AI agent's result with a note",
+   "match": [
+    "send back"
+   ]
+  },
+  {
+   "id": "mark-done",
+   "what": "the operator says a manual / card step is done",
+   "match": [
+    "i've done this",
+    "mark done",
+    "done",
+    "not needed"
+   ]
+  },
+  {
+   "id": "decide",
+   "what": "the operator's decision on one item of a review list (or all shown); it changes the step's result",
+   "match": [
+    "keep",
+    "drop",
+    "merge into",
+    "use it",
+    "ask in the field",
+    "channel seen",
+    "no channel here",
+    "the canal carries it",
+    "the terrain is right",
+    "main scenario",
+    "also run",
+    "not now",
+    "flow hydrograph (the water",
+    "flow hydrograph, signed (",
+    "normal depth (the water",
+    "clear my mark",
+    "take in my qgis decisions",
+    "mark all",
+    "your direction for all",
+    "the rule's answer for all",
+    "to the field for all",
+    "undo the last whole-class action",
+    "outside the city boundary: leave to terrain",
+    "decide again outside the city boundary",
+    "clear every obstruction",
+    "it continues (keep it)",
+    "passes along a lower route (no action)",
+    "not a channel",
+    "to the field",
+    "add it to the main channels",
+    "burn through",
+    "burn an open bed",
+    "mapped line is off (no cut)",
+    "culvert line",
+    "2d bridge",
+    "keep the mapped line",
+    "keep it as it is",
+    "remove it",
+    "ok",
+    "problem (write a note)",
+    "real channel",
+    "draw it",
+    "fine as interpolated",
+    "2d culvert",
+    "nothing here",
+    "real barrier",
+    "remove deck"
+   ]
+  },
+  {
+   "id": "reopen",
+   "what": "opens a done step again",
+   "match": [
+    "reopen"
+   ]
+  },
+  {
+   "id": "rerun",
+   "what": "sets aside this step and what was built from it, or undoes that",
+   "match": [
+    "rerun from here",
+    "undo the rerun"
+   ]
+  },
+  {
+   "id": "earlier",
+   "what": "opens another panel (the earlier panel for this part, or another step's panel, which keeps its own lock)",
+   "match": [
+    "open the earlier panel",
+    "earlier panel",
+    "sources (f0)"
+   ]
+  },
+  {
+   "id": "approve",
+   "what": "the operator approves the Block",
+   "match": [
+    "approve"
+   ]
+  },
+  {
+   "id": "redo-block",
+   "what": "the operator reopens an approved Block for work",
+   "match": [
+    "redo this step",
+    "redo this block"
+   ]
+  },
+  {
+   "id": "edit",
+   "what": "opens an editor or a file for the operator to change (HEC-RAS editor, a settings file)",
+   "match": [
+    "open in hec-ras",
+    "edit",
+    "hec-ras features",
+    "settings",
+    "add a local file",
+    "add another dem",
+    "digitize a new layer",
+    "canopy heights"
+   ]
+  }
+ ],
+ "step_states": [
+  {
+   "state": "locked",
+   "when": "an earlier Block not approved, or an earlier step of this Block not done",
+   "show": "grey, 'locked until ...'",
+   "active": [
+    "look",
+    "earlier"
+   ],
+   "framed": "-",
+   "next": "Locked: <what> must be green first"
+  },
+  {
+   "state": "waiting",
+   "when": "ready; 'I do it' ticked (or 'AI may do it' not ticked)",
+   "show": "amber 'waiting for you'",
+   "active": [
+    "run",
+    "look",
+    "ask-ai",
+    "mark-done",
+    "edit",
+    "rerun",
+    "earlier",
+    "decide"
+   ],
+   "framed": "black frame on run (mark-done for a card)",
+   "next": "Next: step x (<title>) - press '<run>'"
+  },
+  {
+   "state": "ready for AI",
+   "when": "ready; only 'AI may do it' ticked",
+   "show": "amber; the sequence (1) Ask (2) it works (3) Accept, (1) current",
+   "active": [
+    "ask-ai",
+    "run",
+    "look",
+    "edit",
+    "mark-done",
+    "earlier",
+    "decide"
+   ],
+   "framed": "black frame on ask-ai",
+   "next": "Next: press 'Ask the AI agent to do it'; then wait for its result and press 'Accept'"
+  },
+  {
+   "state": "running",
+   "when": "a job of this step runs",
+   "show": "blue 'running' with the start time",
+   "active": [
+    "look",
+    "stop-ai"
+   ],
+   "framed": "-",
+   "next": "Wait: step x is running (the console shows it)"
+  },
+  {
+   "state": "with the AI agent",
+   "when": "a request is queued (amber) or worked on (blue)",
+   "show": "amber / blue; the sequence on (2); 'not connected' when no agent",
+   "active": [
+    "look",
+    "stop-ai"
+   ],
+   "framed": "-",
+   "next": "Wait: step x is with the AI agent; then press 'Accept'"
+  },
+  {
+   "state": "to accept",
+   "when": "the AI agent posted a result",
+   "show": "amber 'AI agent finished: accept?'; the sequence on (3)",
+   "active": [
+    "accept",
+    "send-back",
+    "look",
+    "run",
+    "decide"
+   ],
+   "framed": "black frame on accept (purple when the AI agent points)",
+   "next": "Next: step x - press 'Accept'"
+  },
+  {
+   "state": "check disagrees",
+   "when": "the step's check says redo, the register says current",
+   "show": "amber; both views on the line; the AI agent asked once",
+   "active": [
+    "run",
+    "look",
+    "ask-ai",
+    "edit",
+    "earlier",
+    "decide"
+   ],
+   "framed": "black frame on run",
+   "next": "the check and the register disagree - the AI agent is looking"
+  },
+  {
+   "state": "out of date",
+   "when": "the register says a result is out of date, or the last run failed",
+   "show": "red 'redo' with the reason",
+   "active": [
+    "run",
+    "look",
+    "ask-ai",
+    "rerun",
+    "edit",
+    "earlier",
+    "decide"
+   ],
+   "framed": "red fill on run",
+   "next": "Must do now: step x is out of date - press '<run>'"
+  },
+  {
+   "state": "set aside",
+   "when": "the register: set aside for a rerun",
+   "show": "grey 'not started'",
+   "active": [
+    "run",
+    "look",
+    "ask-ai",
+    "edit",
+    "earlier",
+    "decide"
+   ],
+   "framed": "as waiting",
+   "next": "as waiting"
+  },
+  {
+   "state": "done",
+   "when": "the check and the register agree that it is done",
+   "show": "green 'done'",
+   "active": [
+    "look",
+    "reopen",
+    "rerun",
+    "run",
+    "ask-ai",
+    "earlier",
+    "edit",
+    "decide"
+   ],
+   "framed": "-",
+   "next": "-"
+  },
+  {
+   "state": "not needed",
+   "when": "the operator marked the step not needed, with the reason (e.g. a short test when the full run already finished)",
+   "show": "green 'not needed: <reason>'; counts as done",
+   "active": [
+    "look",
+    "reopen",
+    "earlier",
+    "rerun"
+   ],
+   "framed": "-",
+   "next": "-"
+  },
+  {
+   "state": "filled from an existing result",
+   "when": "a result made before the step existed is taken in without a rerun; its build is recorded at that moment with where it came from",
+   "show": "green 'filled from <source>'",
+   "active": [
+    "look",
+    "reopen",
+    "rerun",
+    "earlier"
+   ],
+   "framed": "-",
+   "next": "-"
+  },
+  {
+   "state": "done, provisional",
+   "when": "done with decisions still the rule's or the AI agent's",
+   "show": "purple '~ done, n provisional'",
+   "active": [
+    "look",
+    "reopen",
+    "ask-ai",
+    "mark-done",
+    "earlier",
+    "decide",
+    "run",
+    "rerun"
+   ],
+   "framed": "purple frame on ask-ai (second target)",
+   "next": "Optional: step x has n provisional decisions"
+  },
+  {
+   "state": "results line (a results step)",
+   "when": "a step with a results path (report, review, Accept)",
+   "show": "the results line under the step",
+   "active": [
+    "look",
+    "ask-ai (from step 1 of the results part)",
+    "mark-done (Skip the review, idem)",
+    "accept (when the sequence wants it)"
+   ],
+   "framed": "the sequence's button",
+   "next": "as the sequence"
+  }
+ ],
+ "approve_states": [
+  {
+   "state": "not yet",
+   "when": "a step before it is not done",
+   "show": "Approve grey, the reason under it",
+   "framed": "-"
+  },
+  {
+   "state": "can approve",
+   "when": "every step before it is done",
+   "show": "Approve bright green, active",
+   "framed": "red fill when later Blocks wait for it, else black frame"
+  },
+  {
+   "state": "approve ahead",
+   "when": "only steps left to the AI agent remain",
+   "show": "Approve bright blue, active",
+   "framed": "black frame"
+  },
+  {
+   "state": "approved ahead",
+   "when": "approved ahead; the AI agent's steps not done",
+   "show": "grey 'Approved by you; counts once the AI agent has finished ...'",
+   "framed": "-"
+  },
+  {
+   "state": "approved ahead, waiting for your Accept",
+   "when": "approved ahead; the AI agent has done its part but a block it left is in review (the Accept is the operator's)",
+   "show": "grey 'Approved by you; waiting for YOUR Accept of block x (the AI agent has done its part)'",
+   "framed": "the Accept button of that block (sequence)"
+  },
+  {
+   "state": "approved ahead, counted",
+   "when": "the AI agent's steps are done - also when an older approval exists",
+   "show": "written as the operator's approval (with the ahead date)",
+   "framed": "-"
+  },
+  {
+   "state": "approved",
+   "when": "the approval is newer than every result of the Block",
+   "show": "green; Approve grey 'Approved'",
+   "framed": "-"
+  },
+  {
+   "state": "approval stale",
+   "when": "a result of the Block was built after the approval, or is out of date",
+   "show": "red 'Approve again: <why>'; Approve active",
+   "framed": "red fill"
+  },
+  {
+   "state": "reference",
+   "when": "the panel is an approved step opened to look back",
+   "show": "Approve grey 'An approved step, opened to look back: Redo this step to change it'",
+   "framed": "-"
+  }
+ ],
+ "block_states": [
+  {
+   "state": "not started / in progress",
+   "when": "not approved",
+   "panel": "work mode",
+   "overview": "grey / amber"
+  },
+  {
+   "state": "approved",
+   "when": "approved and not stale",
+   "panel": "reference mode; work roles inactive; redo-block active",
+   "overview": "green tick"
+  },
+  {
+   "state": "approved, waiting for you",
+   "when": "approved and not stale, but a block holds the AI agent's result to accept (stored 'review')",
+   "panel": "work mode by itself (opening and while open), header note 'WAITING FOR YOU: block <b> ... The approval stays'; back to reference when every block is green and the approval holds",
+   "overview": "green tick (opens for work)"
+  },
+  {
+   "state": "accepted (provisional)",
+   "when": "approved with provisional decisions",
+   "panel": "reference mode",
+   "overview": "purple ~"
+  },
+  {
+   "state": "needs redo",
+   "when": "the approval is stale (register); for a Block the register does not know, an earlier Block approved after it",
+   "panel": "work mode, 'NOT APPROVED ANY MORE ...'",
+   "overview": "red, with the register's reason"
+  },
+  {
+   "state": "locked (look ahead)",
+   "when": "an earlier Block not approved",
+   "panel": "work roles inactive",
+   "overview": "grey 'look ahead'"
+  }
+ ],
+ "rules": [
+  "The rules engine (`common\\cowork_ui\\rules_engine.py`) decides every state, sequence and target from the `decide` rows of this table, in their order; the panels only draw its answer. In the absence of an exception the rule decides; an exception is a row of `exceptions`, agreed by the operator, never a branch in the code. Every decision carries its rule or exception id.",
+  "One state function: the panels, the overview, the audit and the AI agent's commands read the same state. A step's own check adds detail; it never sets the colour against the register.",
+  "Every button has exactly one role; what is active and framed comes from the rules above by role.",
+  "A behaviour is first a row here (agreed with the operator), then a situation-test row, then code that reads it.",
+  "One target per panel (the Next line and one framed button); at most one red.",
+  "On a step whose AI action is a model run, 'Ask the AI agent' is the operator's OK for one run: its question says what runs, how long it takes and what is written; the request carries the OK.",
+  "The AI agent points only at a button the step shows now; if it goes away, the step's own target is framed.",
+  "A Block or step is ready when the audit of this table shows no NO for it (or each NO has a planned date), the dependency audit has no FAIL, and the look and feel check passes. The AI agent reports these results to the operator.",
+  "When a Block or step is added or changed, the AI agent runs the audit of this table and fills the gaps before saying it is done; a new kind of element found while working goes into this table first.",
+  "A step with results opens on them when the panel opens, even when it is done, and offers the three ways in: the Report (browser, EN + TH), the viewer that fits (QGIS, 3D) and the AI agent's review (a page of its own) (block key 'ways': report, viewer, review). Tables and charts of results live in the report, never in the panel (operator 2026-12-10: 'table and chart should be part of the report, not the panel').",
+  "Every step shows its sequence row: its presses in order - each build with a run button, then (results steps) Open the report, The review, Accept, Approve - the current one yellow and framed with its button, the Next line naming it; a step out of date only by its review stays in the results part; the sequence frames only its own button (no fallback). Shown with two presses or more, in place of the 'With the AI agent' row (panel_common.sequence_row / _sequence; colours SEQ_COL).",
+  "A results step shows one sequence row, '① Open the report → ② The review → ③ Accept → ④ Approve', in place of the 'With the AI agent' row: the current one yellow with a black frame, the ones before ticked (a skipped review grey), and its button framed. Opening the report and the review from the panel is recorded per report stamp; the step is done only when its results are accepted for the current report; an early pointer at Accept does not win over the sequence (block key 'results_seq'; kit report_review.sequence).",
+  "A report of results opens in the browser (it is not drawn in the panel); the AI agent's review is a page of its own (EN + TH, signed by the project technical consultant, linked to the report it read). When the operator opens a report with no current review, the panel asks once per report whether the AI agent should review it; the step shows one line (none / current / out of date, the count of points) with Open the review. Every review stays with the run (review_history, never deleted), to revisit when a question comes up; a new report makes the review 'out of date' (block key ways['review']).",
+  "Building or changing a panel starts from the Cowork Panel Standard (forced): the Block's rows name the standard sections they apply (B12) before any code; the audit checks what code can (S11 builds, ...) and the AI agent checks the rest on screen and records it (S12) before saying the step is ready.",
+  "R-S1 Results sequence: a press of 'Open the report', 'Ask the AI agent to review' or 'Skip the review' is recorded as an event against the report's stamp read at the moment of the press, never the stamp of the last redraw (situation F4-K1).",
+  "R-S2 Stale is derived, never stored: an approval, an acceptance or an 'opened' is stale only when an event or dataset in its lineage is NEWER than it (the events table / register's built times; an 'out of date' input counts as newer). With no newer event or dataset it cannot be stale. A file's modification time without a recorded action is a weak event: close it by recording the build (audit L). One function: approval_state.newer_than (situations F4-S1, F4-S2).",
+  "R-S3 Every panel action that others depend on (Make, Open, Ask, Skip, Accept, Approve) writes an event: who, when, and the version of the dataset it acted on, read when the button is pressed. The panel's colours and permissions are derived from these events and the artifact catalog, nothing else.",
+  "R-S4 The Approve block's state is ONE function of the events (common\\cowork_ui\\approval_state.approve_state): inputs are the approval event, the approval made ahead, the state of each block before it, the newest event of the step and the reference-view flag; the answer is one of approve_states with its line, whether the button is on, and whether an approval made ahead is now to be written. Panels draw the answer; they do not decide it. Every state of approve_states has a situation (F4-S3 to F4-S10).",
+  "R-W1 Every button press is an event (panel_events.jsonl in the step folder): label, the sequence's wanted button, every block's state, whether the press was the wanted one. R-W2 On every redraw the panel checks itself (panel_events.issues): the sequence wants a button that is missing or off, or a block waits for an AI agent that is not connected; an issue and its end are each written once. R-W3 The watchdog (common\\status\\panel_watch.py) follows the event files and tells the AI agent (Monitor); it only reports, never presses, approves or changes a state. R-W4 A panel registers itself: an open event and a heartbeat (panel.alive, every 5 s) while open, a close event and no heartbeat when closed; the watcher reports opened, closed, and stopped without closing (heartbeat older than 20 s). R-W5 The heartbeat carries the panel's start time; the watcher reports a panel that started before the kit or panel code last changed (PANEL RUNS OLD CODE: reopen it); the overview registers too. Situations F-W1, F-W2, F-W4, F-W5."
+ ],
+ "changes": [
+  {
+   "date": "2026-12-14",
+   "change": "New element S13 (a build the register allows, or a clear blocker); the catalog may declare an input as ACCEPTED (built on it as it is); a refused build's button is disabled with the reason (builds_frame).",
+   "why": "operator: 'The steps should have a clear path of buttons for me or the AI should do it. If there is nothing for me to do, the AI should run the step, turn green and move on.' N1 block i could not run (its base DSM v1 was out of date in another workflow) and showed a button that answered 'Not yet'."
+  },
+  {
+   "date": "2026-12-14",
+   "change": "Role 'run' also matches 'Take my edits in' (a refresh of a layer the operator edits in QGIS).",
+   "why": "the audit's S8 found N1 e's button 'Take my edits in' with no role once the panel was drawn; a rule without a role is not enforced."
+  },
+  {
+   "date": "2026-12-12",
+   "change": "New element B14 'Rows current': the Block's rows document is not older than its code (key rows_code lists the code files per Block).",
+   "why": "operator: 'you are making changes to the table rows also. Correct? I should not have to ask. It should be in the skill or rules.' The corridor test of N1 was coded before its rows were written; the rule 'a row first, then code' had no check."
+  },
+  {
+   "date": "2026-12-12",
+   "change": "Role 'decide': the answers of the N1 problem list (it continues, not a channel, to the field, add it, burn through, line is off, culvert line, 2D bridge, keep, remove) match it.",
+   "why": "N1 d's list was never drawn on screen before the pady fix; once drawn, the audit found its answer buttons with no role (S8)."
+  },
+  {
+   "date": "2026-12-12",
+   "change": "Role 'decide': the label 'Clear every obstruction' matches it.",
+   "why": "N1 d gained one class decision that makes every obstruction on the main channels a clear channel (burn / culvert by class), with the hump limit set in the panel."
+  },
+  {
+   "date": "2026-12-12",
+   "change": "Role 'decide': labels 'Outside the city boundary: leave to terrain' and 'Decide again outside the city boundary' match it.",
+   "why": "N1 d gained the operator's rule (outside the admin boundary, leave to terrain); its two buttons are decisions, one undo step."
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Role 'look': labels starting 'Open the structures' / 'Open the city model' / 'Open the geometry' / 'Open the scenario card' / 'Open the settings file' match it (R-A1).",
+   "why": "the F6a / F6b / F6 panels have these buttons; the audit found F6b a's 'Open the structures hand-over' with no role once the panel was drawn."
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T9 confirmed, no change to the logic: a step approved with provisional decisions stays PURPLE (its block, the sub-block square and the tile) and the next steps may go on; green only when the marks are the operator's. The Approve does not adopt older marks.",
+   "why": "operator: 'adopting provisional marks makes the step purple and keeps a block from being green (all steps approved); this allows the process to move forward while noting that some steps need more attention'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Rules R-W1..R-W5 (the panel watchdog, with panel open / heartbeat / close and the old-code report): press events, self-check issues, the watcher; button_state: Accept follows the results sequence in 'waiting' (R-A9).",
+   "why": "operator: F5 d's Accept stayed grey after the report and review were opened; 'put in a watchdog that notifies you what has been clicked, then the table is updated and the next button activated'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "First version: Block elements B1-B10, step elements S1-S9, button roles, step / Approve / Block states (from the Panel Standard draft 6d), the rules.",
+   "why": "operator: development based on a written table, seen on request, used to audit each Block so nothing is forgotten"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Mark 'plan': a gap with a recorded plan (e.g. a build recorded at its next run), so planned gaps are told apart from forgotten ones.",
+   "why": "working through the first flood audit: 13 builds were only 'seen' by the register and can only become 'recorded' at their next build (no recomputing)"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "S3 reads the step's own 'makes' declaration: 'n/a: <reason>' counts as n/a (a step that decides or links, and says so in its definition).",
+   "why": "F0 b, F0 e, F1 b and F5 a already declared why they make nothing; the audit had reported them as gaps"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "S6 counts per-build viewers (a step whose builds declare qgis / d3 / qtm) as declared.",
+   "why": "F0 f and F1 a declare their viewers per build, not per step"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Card steps the AI agent may do carry their ai_action (f_steps CARD_AI); every step with 'AI may do it' says what the AI agent does.",
+   "why": "S7 gaps on F0 a-f, F1 b, F4a c, F4 d, F6b e/f, F7 c"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Step states 'not needed' (with the operator's reason) and 'filled from an existing result' (T1, T2).",
+   "why": "F4 Run: the short test is not needed for p12 (the full run finished), and the run is taken in from p12 without recomputing (operator: 'no recomputing')"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Rule: Ask on a model-run step is the operator's OK for one run (T3).",
+   "why": "the standing rule 'the AI agent runs a model only on your OK for that run' was only written in a card's text"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Step element S10 Results shown (T4).",
+   "why": "operator: 'the run block to display statistics and result including BC parameters derived at a minimum'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Block element B11 Scope: per site or per scenario (T5).",
+   "why": "writing the F4 rows: whether the mountain geometry is per site or per scenario was decided only because the rows had to say it"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Role mark-done also matches 'Not needed' (the button of the state 'not needed').",
+   "why": "F4 b: the operator marks the short test not needed, with the reason"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T6: rule - a step with results opens on them and offers Report / viewer / Chart ('ways'; kit: StepBlocks opens a done step that has 'ways').",
+   "why": "operator on F4 d: 'I have not seen any result from the run. So step d should be available open for me to select the report... include showing in QGIS... the rain graph and the flow graph'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T7: S10 checks the three ways in for a step that declares 'ways'.",
+   "why": "the same; F6 d, F7 and D8 get 'ways' when they are detailed"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T8: rule - the AI agent's review at the top of a results report and in the panel, kept in step with the report; S10 checks 'review' among the ways in.",
+   "why": "operator: 'AI do it should summarize the report and potential problem for me on screen after I click on it... summarize it at the top of the report'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "role 'look': a report's language switch and 'open the report' in Thai (English / ภาษาไทย / เปิดรายงาน); standard §6c: an answer waiting for Accept comes first in its block, a block's engine runs are builds (§3a).",
+   "why": "operator: 'It should have TH option in the panel ... the buttons in step d seem nondescript ... not up to latest standard'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "B12 standard sections named in the rows; S11 engine runs are builds (bare run buttons are gaps, legacy list); S12 checked on screen; 'standard_sections' maps each section of the standard to its check (code or screen); rule: a panel is built from the standard, forced by the audit.",
+   "why": "operator: 'It should be in the methodology document that when building each panel, it should refer to the panel standard. It should be routine and forced.'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T8 rewritten: the report opens in the browser, the AI agent's review is a page of its own, asked for once per report when it is opened; the panel shows one line; every review kept for later questions. Role 'look': open the review, earlier reviews.",
+   "why": "operator: 'just open the html report. No need to include it as part of the panel'; 'pop up the report and when ask if I want AI to review it and open a separate page'; 'the review ... should be available after the run and ... for revisit in case there are questions'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "T6 / T7 rewritten: the ways in are report, viewer and review; a results table or chart in the panel is an S10 gap (the check reads the step's body). New rule: the results sequence row (① report → ② review → ③ Accept → ④ Approve) with its framed button, recorded presses and 'done only when accepted for the current report' (results_seq). Rows: docs/block_rows/F4b_F4run_rows.md section 12.",
+   "why": "operator on F4 d (12:25): 'report and AI opinion should be a button that pop up the report in a browser. Also in the previous standard, you had highlighted buttons that need to be clicked on and in sequence'; (12:35) 'table and chart should be part of the report, not the panel'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "§6c: the sequence row is the standard for every step (builds with a run button, then the results presses); no fallback frame; one look for both sequence rows (SEQ_COL); build box and review line colours are palette roles in the look and feel. F4 d: d1 + d2 merged (Read the run). Rows: F4 section 13.",
+   "why": "operator 13:20: 'it does not indicate the flow of the process by highlighting and stepping through the sequence as in steps d1-4'; 13:45: 'I like the sequence row. It should be standard way to advise the operator to step through'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "keys 'decide' (the rules engine's rules, in order, by group) and 'exceptions' (X-F4-c-1, X-F4-d-1, X-kit-1, X-F-legacy, X-site-1); first rule: the engine decides, exceptions are rows",
+   "why": "operator: 'the table is the key to keeping everything consistent and in sequence'; 'allow for exceptions for each decision; in the absence of exception the rule is the source of decision'; rows KIT_rules_engine_rows.md, agreed 14:00"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "step_states 'active' column extended (rows KIT_activation 3.1: earlier always; done + run, ask-ai, edit; ...), a results-line row; decide group 'active' R-A1-A9 (engine, applied after the dry run)",
+   "why": "operator: 'Yes, start' on KIT_activation_rows.md (A-G1-G7, the active column)"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "role 'decide' (review-list decisions, Take in my QGIS decisions, Mark all shown); Next / Previous / copy -> look; Add a local file / Add another DEM / Digitize / Canopy heights -> edit; 'Sources (F0)' -> earlier; 'done, provisional' + run, rerun; 'not needed' + rerun; R-A1 order (a specific role's label first, then the declared kind); activation by role switched on for the flood panels",
+   "why": "the activation dry run (rows KIT_activation 9.3); operator: 'Yes, apply and switch'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Block element B13 'Writer of the city model' (audit: a Block other than F6a / F6b / F6 with a result inside the city model's folder is a gap); step-line rule T10: a locked step is not 'waiting for you' (the Block line names only steps the operator can act on now); T9: a decision step (review list) keeps the standard pattern - the AI agent's provisional marks count as 'done, provisional' and the Block's Approve states how many are provisional (no separate Accept on the step)",
+   "why": "rows F5_city_bc_rows.md section 6 (T9-T11), agreed 2026-12-10 ('Yes, all as recommended')"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "role 'decide' also names F5 b's three type marks (flow hydrograph / signed / normal depth)",
+   "why": "F5 b's decision buttons had no role in the activation dry run (AC3)"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Approve state 'approved ahead, waiting for your Accept'; the 'counts once the AI agent has finished' text is only for blocks the AI agent still has to do.",
+   "why": "operator approved F4 ahead (15:09) while the AI agent's review of block d was queued; the report had been rebuilt, which took back the 12:57 Accept, so d stayed in review after the AI agent finished and F4 never turned green; the line said only 'waiting for the AI agent'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Rule R-S1 (results sequence): a press of 'Open the report' / 'Ask the AI agent to review' / 'Skip the review' is recorded against the report's stamp read at the moment of the press, not the stamp at the last redraw (situation F4-K1).",
+   "why": "operator: F4 'nothing active to accept or approve'; the report had been rebuilt at 15:09 while the panel still held the old stamp, so the open was recorded for the old report and the new one showed as never opened, with no Accept"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Rules R-S1 to R-S4: stale is derived from newer events or datasets only; every action writes an event with the dataset version read at the press; the Approve state is one function (approval_state.py) with a situation per state. Controller.approval_stale and the pending-approval branch of the step panel now call it.",
+   "why": "operator: bugs are fixed in the table or in how the table is read, not by patches; 'it is the data created from each action that determines whether it is stale; no newer action or dataset, it cannot be stale'"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Build role: 'Read the run' (F4 d1) added to the labels of the build role.",
+   "why": "the audit S8 found the button without a role once the F4 panel had been drawn after the reopen"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Look role: 'Previous', 'in QGIS', 'Review in QGIS (right-click = decide)' (the review-list buttons).",
+   "why": "audit S8 found them without a role once the F5 b panel had been drawn"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Look role: 'in 3D' (review-list button of F1 h).",
+   "why": "audit S8"
+  },
+  {
+   "date": "2026-12-10",
+   "change": "Run role: 'Measure the slopes' (F5 c1).",
+   "why": "audit S8"
+  },
+  {
+   "date": "2026-12-12",
+   "change": "Decide role: whole-class buttons of N1 d ('Your direction for all...', 'The rule's answer for all', 'To the field for all'). And 'Undo the last whole-class action'.",
+   "why": "audit S8 (the live panel drew them)"
+  },
+  {
+   "date": "2026-12-13",
+   "change": "role 'decide': label 'passes along a lower route (no action)' (the N1 answer for a hump or a road the water passes beside)",
+   "why": "audit S8 (the answer now also belongs to road crossings in N1 d)"
+  },
+  {
+   "date": "2026-12-14",
+   "change": "Run role: label prefix 'AI built:' (N1: the five AI steps' build buttons say it was built by the AI agent only).",
+   "why": "audit S8 (operator: 'clearly indicate AI built only')"
+  },
+  {
+   "date": "2026-12-14",
+   "change": "Look role: label 'next stop' (N1 step k: Next stop along the channels).",
+   "why": "audit S8: the stop buttons had no role"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "block_states 'approved, waiting for you'; rule R-T3b; R-A3 not in reference mode when a step waits for Accept; the Accept line repeated under a review list; header 'AI agent not connected - connect...' (rows KIT_activation_rows.md section 11)",
+   "why": "operator, D1 f: 'There is no active button for me to accept the block. I notice that this happens a lot.' and 'there should be a way in the panel to make the connection'"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "Decide role: labels 'OK' and 'Problem (write a Note)' (D1 f, the spot-check marks on the N base).",
+   "why": "audit S8: no role"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "B15 (every button's state from the rules engine's activation only) and S14 (the drawn buttons match the table for the recorded state); standard §6g",
+   "why": "operator: 'the panel and the table row of the block should be connected ... all rows and block panels should work in this same way' and 'I want to make it a policy or standard to be checked when building a block panel so it does not happen again'"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "Decide role: D2's review marks 'Real channel', 'Draw it', 'Fine as interpolated', '2D culvert', 'Nothing here', 'Real barrier', 'Remove deck'. Activation by the table switched on for the network-first DSM workflow (nf_workflow); the old D0-D9 workflow stays off (rows KIT_activation_rows.md 13)",
+   "why": "operator: 'after switch them, operate the block panels'; dry run 2026-12-15 19:12: every difference by an agreed row"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "S15 'The picture follows the block' (§3c); every standard section has an id and a check in standard_sections, and the audit fails a section with no check (A-std, rows KIT_standard_audit_rows.md)",
+   "why": "operator: 'this tells me why i keep seeing standards being dropped. As the last step in building a block, there should be an auditing feature that audits the built panel against the standard.'"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "rows_code for D1 and D2 (B14); D1 / D2 situation rows (B9, dsm/tools/nd_situations.py)",
+   "why": "the D2 audit: B14 '?' (no code files listed), B9 'no situation rows'"
+  },
+  {
+   "date": "2026-12-15",
+   "change": "rows_code N1b (n1b_steps, n1b_drainage, n1b_panel, nd_situations). Kit: the step's sequence strip ('Steps, in this order') now lists the blocks the operator works in without a build (review lists, decisions), not only the builds and the approval.",
+   "why": "N1b, the main rain water drainage channels from the city map (operator 2026-12-15); its screen check showed 'Decide the segments / structures' missing from the strip."
+  },
+  {
+   "date": "2026-12-15",
+   "change": "S5 skips a delivered source (an artifact with no inputs: it is only ever seen by the register, never built). N1b rows_code adds n1b_classes.py (rows 9: class proposals, X1 / X2 checks).",
+   "why": ""
+  },
+  {
+   "date": "2026-12-16",
+   "change": "N1b rows_code adds n1b_channel.py (rows 11 and 12: city-map edit commands, cross-sections and widths, verification, field import, the AI walk).",
+   "why": ""
+  },
+  {
+   "date": "2026-12-16",
+   "change": "Viewers: the QGIS layer order is the build order (relationship table), every panel; view_bridge.stack, viewer_features.py --check (Panel Standard §3a).",
+   "why": "operator: newer layers on top of older ones, the city map at the bottom"
+  },
+  {
+   "date": "2026-12-16",
+   "change": "viewers: two layer orders (by build, by feature then who made it), the order a record (view_order.json) switched in QGIS; layers declare feature / agent / covers / overlay / split; drawn-once check (viewer_features LO17)",
+   "why": "operator request"
+  },
+  {
+   "date": "2026-12-18",
+   "change": "rows_code for N8 (B14): n_steps.py, n8_handover.py (rows N8_handover_rows.md)",
+   "why": "N8 build (operator: Build N8)"
+  },
+  {
+   "date": "2026-12-18",
+   "change": "role run: + 'register' (N8 b Register: the engine that writes the hand-over into the model; S8)",
+   "why": "N8 build"
+  },
+  {
+   "date": "2026-12-18",
+   "change": "SP6: rows_code, exceptions and legacy_bare_runs moved to the project's table (cowork_panel_table.json in the project folder); the kit keeps the standard, the rules engine merges the two (rules_engine.table)",
+   "why": "kit split"
+  }
+ ],
+ "standard_sections": [
+  {
+   "id": "1",
+   "section": "§1 regions of a step panel: same order, same place in every panel",
+   "check": "kit (step_panel); screen"
+  },
+  {
+   "id": "2",
+   "section": "§2 the block contract: id, title, check, body, why, gives, views / builds",
+   "check": "S1, S2, S6; check_capabilities.py"
+  },
+  {
+   "section": "§3 viewers declared per step",
+   "check": "S6",
+   "id": "3"
+  },
+  {
+   "section": "§3a builds: every engine run is a build with its state and views",
+   "check": "S11",
+   "id": "3a"
+  },
+  {
+   "id": "3b",
+   "section": "§3b sources and rerun: 'Rerun from here' in every block",
+   "check": "kit (StepBlocks); check_capabilities.py"
+  },
+  {
+   "id": "3c",
+   "section": "§3c one picture per block: the map follows the block opened last, counted legend",
+   "check": "S15; screen (S12)"
+  },
+  {
+   "id": "4",
+   "section": "§4 review list: the shared list for item decisions",
+   "check": "kit (the shared review list); check_capabilities.py"
+  },
+  {
+   "section": "§5 the step's state comes from one check",
+   "check": "S2, S9",
+   "id": "5"
+  },
+  {
+   "id": "5",
+   "section": "§5 jobs and AI requests end visibly (running, done, failed, revoked)",
+   "check": "kit (BackgroundJob, StepBlocks); situations"
+  },
+  {
+   "section": "§6 status register: every result in the catalog, its inputs, its builds recorded",
+   "check": "S3, S4, S5",
+   "id": "6"
+  },
+  {
+   "id": "6",
+   "section": "§6 gating, approval, provisional: identical in every workflow",
+   "check": "S2, S9"
+  },
+  {
+   "id": "6a",
+   "section": "§6a the status, process and permission controller",
+   "check": "S5, S13; audit_dependencies.py"
+  },
+  {
+   "id": "6b",
+   "section": "§6b the Approve button: last, operator-only, the shared widget",
+   "check": "B3; check_capabilities.py"
+  },
+  {
+   "section": "§6c attention: one target, the AI agent's pointer, the 'AI may do it' sequence",
+   "check": "kit (panel_common.StepBlocks; no per-panel code)",
+   "id": "6c"
+  },
+  {
+   "section": "§6c an answer waiting for Accept comes first in its step",
+   "check": "kit (StepBlocks._footer)",
+   "id": "6c"
+  },
+  {
+   "section": "T6/T7 results shown: report, viewer, review (no tables or charts in the panel); T8 the AI agent's review; §6c the results sequence",
+   "check": "S10; situations; screen",
+   "id": "6c"
+  },
+  {
+   "section": "§6d button roles",
+   "check": "S8",
+   "id": "6d"
+  },
+  {
+   "id": "6e",
+   "section": "§6e a clear path in every block: blocker line, accepted inputs, autopilot",
+   "check": "S13"
+  },
+  {
+   "id": "6f",
+   "section": "§6f the AI decides by class, the operator overrules",
+   "check": "S8 (decide role); screen"
+  },
+  {
+   "section": "§6g one source for button states: the record, through the table",
+   "check": "B15, S14",
+   "id": "6g"
+  },
+  {
+   "id": "7",
+   "section": "§7 acceptance checklist, 'panel ready'",
+   "check": "this audit (standard coverage A-std) + the checks it lists"
+  },
+  {
+   "id": "7a",
+   "section": "§7a the periodic dependency audit",
+   "check": "audit_dependencies.py"
+  },
+  {
+   "id": "8",
+   "section": "§8 where it lives in code",
+   "check": "not a panel rule: a map of the code"
+  },
+  {
+   "section": "Thai: a step page in Thai; a report in Thai has a Thai option in the panel",
+   "check": "B4; screen",
+   "id": "-"
+  },
+  {
+   "section": "readable: the button to press is the obvious one, labels say what they do, nothing cut off",
+   "check": "screen",
+   "id": "-"
+  },
+  {
+   "section": "look and feel: colours and fonts from the palette",
+   "check": "look_and_feel.py --check; screen",
+   "id": "-"
+  }
+ ],
+ "decide": [
+  {
+   "group": "state.check",
+   "pick": "each",
+   "what": "the first state, from the step's own check and the register",
+   "rules": [
+    {
+     "id": "R-S0",
+     "when": "always",
+     "result": "the step's own check gives the first state and line (E2)",
+     "status": "engine"
+    },
+    {
+     "id": "R-S4",
+     "when": "the check says redo, the register says every result is current",
+     "result": "waiting (check disagrees): both views on the line; the AI agent is asked once",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.activity",
+   "pick": "first",
+   "what": "what is happening on the step now (the first that applies)",
+   "rules": [
+    {
+     "id": "R-S1",
+     "when": "a job of this step runs",
+     "result": "running (blue), with the start time",
+     "status": "engine"
+    },
+    {
+     "id": "R-S2",
+     "when": "an AI request is worked on / queued",
+     "result": "running (blue) / with the AI agent (amber); 'not connected' when no agent",
+     "status": "engine"
+    },
+    {
+     "id": "R-S3",
+     "when": "the AI agent posted a result and the step is not out of date",
+     "result": "to accept",
+     "status": "engine"
+    },
+    {
+     "id": "R-S4b",
+     "when": "the check disagrees with the register and the step waits",
+     "result": "no change; the AI agent is asked to look (once)",
+     "status": "engine"
+    },
+    {
+     "id": "R-S5",
+     "when": "a manual step",
+     "result": "done when marked done, else not started",
+     "status": "engine"
+    },
+    {
+     "id": "R-S6",
+     "when": "the AI agent's result was accepted and the check has nothing",
+     "result": "done",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.register",
+   "pick": "each",
+   "what": "the status register (it can only make a step less done)",
+   "rules": [
+    {
+     "id": "R-S7",
+     "when": "the register: an artifact of the step set aside, or out of date while the step shows done / to accept",
+     "result": "set aside (not started) / out of date (redo), with the register's reason",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.results",
+   "pick": "first",
+   "what": "a results step (report, review, Accept)",
+   "rules": [
+    {
+     "id": "R-S12a",
+     "when": "the results sequence is accepted for this report and every press is current",
+     "result": "done ('results accepted for this report'); over R-S7 only where an exception allows it",
+     "status": "engine"
+    },
+    {
+     "id": "R-S12b",
+     "when": "the step shows done but its results are not accepted for this report",
+     "result": "waiting, the sequence's text first",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.approve",
+   "pick": "each",
+   "what": "the Approve step",
+   "rules": [
+    {
+     "id": "R-S8",
+     "when": "the Approve step and the approval is older than a result of the Block",
+     "result": "out of date: 'Approve again: <why>'",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.order",
+   "pick": "each",
+   "what": "the order of the steps",
+   "rules": [
+    {
+     "id": "R-S9",
+     "when": "not started and every step before it done",
+     "result": "waiting ('I do it' ticked or AI not ticked) / ready for the AI agent",
+     "status": "engine"
+    },
+    {
+     "id": "R-S10",
+     "when": "done, but an earlier step (or Block, strict) is not green",
+     "result": "not started: 'done before, counts again when ...'",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "state.show",
+   "pick": "each",
+   "what": "what the line and the pill add (no change of state)",
+   "rules": [
+    {
+     "id": "R-S13",
+     "when": "done and accepted by someone",
+     "result": "the line says who and when",
+     "status": "engine"
+    },
+    {
+     "id": "R-S14",
+     "when": "the operator left a note and the step is not done",
+     "result": "the line shows the note",
+     "status": "engine"
+    },
+    {
+     "id": "R-S11",
+     "when": "done with provisional decisions (workflows with a purple palette)",
+     "result": "purple '~ done, n provisional'",
+     "status": "engine"
+    },
+    {
+     "id": "R-S15",
+     "when": "locked by an earlier Block",
+     "result": "the line says 'locked until ... is green'",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "sequence",
+   "pick": "each",
+   "what": "the step's sequence row (§6c)",
+   "rules": [
+    {
+     "id": "R-Q1",
+     "when": "the step has builds with a run button, or a results path",
+     "result": "presses = those builds in order, then Open the report, The review, Accept, Approve <Block>",
+     "status": "engine"
+    },
+    {
+     "id": "R-Q2",
+     "when": "always",
+     "result": "the current press = the first build not built and current; then the results part",
+     "status": "engine"
+    },
+    {
+     "id": "R-Q3",
+     "when": "a build without a run button",
+     "result": "not a press",
+     "status": "engine"
+    },
+    {
+     "id": "R-Q4",
+     "when": "two presses or more",
+     "result": "the row is shown in place of the 'With the AI agent' row",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "target.pointer",
+   "pick": "first",
+   "what": "the AI agent's pointer",
+   "rules": [
+    {
+     "id": "R-T1",
+     "when": "the AI agent points at a step that is not done",
+     "result": "that button, purple, with its reason",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "target.step",
+   "pick": "first",
+   "what": "the first step that is not done gives the one target (the first that applies)",
+   "rules": [
+    {
+     "id": "R-T2",
+     "when": "it is running or with the AI agent",
+     "result": "none; 'Wait: ...'",
+     "status": "engine"
+    },
+    {
+     "id": "R-T3",
+     "when": "it is locked by an earlier Block",
+     "result": "none; 'Locked: ... must be green first'",
+     "status": "engine"
+    },
+    {
+     "id": "R-T3b",
+     "when": "an approved Block with a step waiting for the operator's Accept (the AI agent's result)",
+     "result": "the panel is in work mode (state 'approved, waiting for you'), so R-T4 does not apply: the target is that step's Accept (R-T6)",
+     "status": "engine"
+    },
+    {
+     "id": "R-T4",
+     "when": "reference mode (approved Block)",
+     "result": "'Redo this step', red",
+     "status": "engine"
+    },
+    {
+     "id": "R-T5",
+     "when": "it has a sequence and waits for a press",
+     "result": "the sequence's button (red when out of date, else black); none when the sequence waits; never another button",
+     "status": "engine"
+    },
+    {
+     "id": "R-T6",
+     "when": "to accept",
+     "result": "Accept, black",
+     "status": "engine"
+    },
+    {
+     "id": "R-T7",
+     "when": "ready for the AI agent, or 'AI may do it' ticked and waiting / out of date",
+     "result": "Ask the AI agent (to do it), red when out of date",
+     "status": "engine"
+    },
+    {
+     "id": "R-T8",
+     "when": "the Approve step",
+     "result": "Approve, red",
+     "status": "engine"
+    },
+    {
+     "id": "R-T9",
+     "when": "out of date",
+     "result": "the button the register names to rebuild, red",
+     "status": "engine"
+    },
+    {
+     "id": "R-T10",
+     "when": "otherwise",
+     "result": "the step's declared next button, black",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "target.second",
+   "pick": "first",
+   "what": "an optional second target",
+   "rules": [
+    {
+     "id": "R-T11",
+     "when": "a step done with provisional decisions",
+     "result": "Ask the AI agent to go through / Mark all shown, black (in reference mode: the line only)",
+     "status": "engine"
+    }
+   ]
+  },
+  {
+   "group": "active",
+   "pick": "each",
+   "what": "which buttons are active (by role); the base applies the answer to every button of the step (rows KIT_activation_rows.md)",
+   "rules": [
+    {
+     "id": "R-A1",
+     "when": "every button",
+     "result": "its role: a specific role its label names (ask-ai, accept, decide ...) first, then the job the author declared (kbutton kind run / look / qgis), then 'run' / 'look' by its label",
+     "status": "engine"
+    },
+    {
+     "id": "R-A2",
+     "when": "always",
+     "result": "active when its role is in the step state's 'active' list; otherwise grey, with the reason",
+     "status": "engine"
+    },
+    {
+     "id": "R-A3",
+     "when": "reference mode (approved Block), unless a step waits for the operator's Accept (then work mode: rows KIT activation 11 W1-W3)",
+     "result": "only look, earlier and redo-block active: 'Approved: press Redo this step to change it'",
+     "status": "engine"
+    },
+    {
+     "id": "R-A4",
+     "when": "a run button whose inputs the register says are not current",
+     "result": "grey: 'waits for: <what>'",
+     "status": "engine"
+    },
+    {
+     "id": "R-A5",
+     "when": "the step is locked by an earlier Block or step",
+     "result": "look and earlier only: 'Locked: <what> must be green first'",
+     "status": "engine"
+    },
+    {
+     "id": "R-A6",
+     "when": "the step is running or with the AI agent",
+     "result": "look and stop-ai only: 'Wait: ...'",
+     "status": "engine"
+    },
+    {
+     "id": "R-A7",
+     "when": "a button with no role",
+     "result": "grey: 'This button has no role in the panel table: tell the AI agent'",
+     "status": "engine"
+    },
+    {
+     "id": "R-A8",
+     "when": "the Approve button",
+     "result": "by the table's approve_states (the Approve box)",
+     "status": "engine"
+    },
+    {
+     "id": "R-A9",
+     "when": "a button of a results step's results line",
+     "result": "look always; ask-ai and Skip from the results part on; Accept when the sequence wants it",
+     "status": "engine"
+    },
+    {
+     "id": "R-A10",
+     "when": "a look button its owner shows grey because there is nothing to show yet (no data until built, a viewer not installed)",
+     "result": "stays grey with the owner's reason; the engine never switches it on",
+     "status": "engine"
+    }
+   ]
+  }
+ ],
+ "exceptions": []
+}

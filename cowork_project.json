@@ -1,0 +1,10 @@
+{
+ "_comment": "The project's workflows (rows SP1 of the kit split, 2026-12-18). The kit (common\\) names no project: it reads this file. key: the workflow's id; folder: its code; module: the workflow module (sets the workflow on the shared engine); catalog: the module with catalog(cfg) and its declarations; detect_keys: a config with one of these keys belongs to it; default: the workflow of a config with none; site_file: the site file's name; artifacts_md: the register's table in docs\\; title; configs: globs of its site files; steps_module: a module with STEPS {id: StepDef class}; model_writers / model_key: the Blocks that may write into the model folder named by that config key (audit B13); dry_run: the panel-table audit builds its panels hidden. activation: the workflows whose buttons come from the rules table. viewers: per viewer, the module with this project's tables for it.",
+ "workflows": [
+  {"key": "example", "folder": "example", "module": "ex_workflow", "catalog": "ex_catalog",
+   "detect_keys": ["example"], "default": true, "site_file": "site.json", "artifacts_md": "artifacts_example.md",
+   "title": "Example workflow", "configs": ["example/site/site.json"], "steps_module": "ex_steps", "dry_run": true}
+ ],
+ "activation": ["example"],
+ "viewers": {}
+}

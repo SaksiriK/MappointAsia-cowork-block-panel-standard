@@ -1,0 +1,42 @@
+{
+ "EX-1": {
+  "block": "X1",
+  "step": "a",
+  "what": "nothing read yet: not started",
+  "result": "PASS",
+  "found": "todo: Read the points.",
+  "date": "2026-12-18 18:32"
+ },
+ "EX-2": {
+  "block": "X1",
+  "step": "a",
+  "what": "read after the source changed: done, with the count",
+  "result": "PASS",
+  "found": "done: 3 points",
+  "date": "2026-12-18 18:32"
+ },
+ "EX-3": {
+  "block": "X1",
+  "step": "a",
+  "what": "the source changed after the read: redo",
+  "result": "PASS",
+  "found": "redo: Built before points.csv changed: run it again.",
+  "date": "2026-12-18 18:32"
+ },
+ "EX-4": {
+  "block": "X2",
+  "step": "a",
+  "what": "X1 approved again after the summary: redo",
+  "result": "PASS",
+  "found": "redo: Built before approval.json changed: run it again.",
+  "date": "2026-12-18 18:32"
+ },
+ "EX-5": {
+  "block": "X2",
+  "step": "b",
+  "what": "Approve is the operator's alone",
+  "result": "PASS",
+  "found": "ai False, default (True, False)",
+  "date": "2026-12-18 18:32"
+ }
+}
