@@ -14,13 +14,16 @@ pointer. After the project it stays here as the reference: a new project copies 
 
 | # | Document | What it is |
 |---|---|---|
+| 0 | `standard\Cowork AI Agent Operating Rules.md` | **how the AI agent works with the operator**, whatever the tools: who decides, who presses what (and on whose word), where the state comes from, how engines and models are run, how panels are built, sessions and records, programs on older code, data safety. Read it first |
+| 0a | `standard\Cowork Adapter Contracts.md` | what any viewer, engine, model application and panel toolkit must offer (V1-V12, E1-E10, M1-M10, P1-P6, each with its test), and the adapter card a project fills in per tool |
+| 0b | `Starting a new project.md` | **the procedure for a new project**, in phases: set up on `example\`, the operator's brief, adapter cards, the chain of Blocks agreed as a table, the catalog and declaration, the overview first, one Block end to end, then the others |
 | 1 | `standard\Cowork Standard - Overview.md` | the standard as a whole: its parts, where each is defined and coded, how mature it is, the working rule |
 | 2 | `Building a block panel.md` | **the procedure**, as practised now: rows → standard sections → situation test → code → as built → audits → screen check → report. The checklist an AI agent follows for every Block and step |
 | 3 | `standard\Cowork Panel Standard.md` | the **required** architecture of every block panel: regions, block contract, viewers, builds, jobs and AI requests, status and gates, Approve, attention, the Panel Table, one source for button states (§6g), the "panel ready" checklist (§7) |
 | 4 | `standard\Cowork Panel Table.md` | **generated** from `common\cowork_ui\panel_table.json`: the elements every Block (B1-B15) and step (S1-S14) must have, the button roles, the states and what each makes active, the rules, the exceptions, the change log |
 | 5 | `standard\Cowork Look and Feel.md` | **generated** from the code: every colour and face of the panels and what it means |
-| 6 | `standard\Cowork Surface Chain Standard.md` | steps that change a surface one after the other (each starts from the surface before it; what QGIS shows) |
-| 7 | `methods\` (01-06 and 13, index `methods\README.md`) | the methods in depth: the cowork method, shared state and sync, QGIS, Potree 3D, one palette, late changes, quality gates |
+| 6 | Panel Standard §3e | cumulative building: each step builds its product on the one before, kept (the reference project's surface chain is its worked example, kept in that project) |
+| 7 | `methods\` (01-06 and 13, index `methods\README.md`) | the methods in depth: the cowork method, shared state and sync, one palette, late changes, quality gates; 03 (QGIS) and 04 (browser 3D) are the reference adapters for the viewer contract |
 
 ## How this folder is kept
 

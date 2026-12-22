@@ -40,6 +40,8 @@ python common\checks\kit_purity.py                                              
 
 ## Starting a new workflow
 
+**Follow `methodology\Starting a new project.md`** (the phases, with a worked sketch for a different kind of project); the AI agent works by `methodology\standard\Cowork AI Agent Operating Rules.md` and checks each tool against `methodology\standard\Cowork Adapter Contracts.md`. In short:
+
 1. Copy `example\` to your workflow's folder and declare it in `cowork_project.json` (key, folder, modules, the
    config keys that recognise its site file).
 2. Write the Block's rows first (`docs\block_rows\<Block>_rows.md`, with "Standard sections applied"), agree them with
