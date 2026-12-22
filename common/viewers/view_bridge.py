@@ -42,7 +42,7 @@ cowork_paths.setup()
 QGIS_BIN = r"C:\Program Files\QGIS 3.44.15\bin"
 QTM_EXE = r"C:\Program Files\QTModeler_8070_ix64_trial\QTModeler.exe"
 QTM_KINDS = ("pointcloud", "surface")
-LISTENER_VERSION = 53   # qgis_listener.LISTENER_VERSION; older = QGIS must be closed once
+LISTENER_VERSION = 55   # qgis_listener.LISTENER_VERSION; older = QGIS must be closed once
 STARTING_S = 180     # a QGIS started less than this ago is still loading: do not start another
 ALIVE_S = 6          # the QGIS listener touches its heartbeat file every 2 s
 
@@ -439,8 +439,22 @@ def qgis_outdated(cfg):
         txt = open(os.path.join(queue_dir(cfg), "qgis_listener.alive")).read()
     except OSError:
         return False
-    v = txt.split(" v")[1] if " v" in txt else "0"
-    return not v.strip().isdigit() or int(v) < LISTENER_VERSION
+    parts = txt.split()
+    v = next((x[1:] for x in parts if x.startswith("v")), "0")
+    h = next((x[1:] for x in parts if x.startswith("h")), "")
+    if not v.isdigit() or int(v) < LISTENER_VERSION:
+        return True
+    return h != listener_hash()                   # QL1: the code changed since that QGIS started
+
+
+def listener_hash():
+    """QL1: the fingerprint of qgis_listener.py on disk (the listener writes the same at its start)."""
+    import hashlib
+    try:
+        with open(os.path.join(HERE, "qgis_listener.py"), "rb") as f:
+            return hashlib.sha1(f.read()).hexdigest()[:8]
+    except OSError:
+        return "none"
 
 
 def write_base(cfg):
@@ -580,7 +594,7 @@ def ensure_qgis(cfg):
                COWORK_PALETTE=os.path.join(HERE, "..", "..", "common", "cowork_ui", "palette.json"),
                COWORK_PYTHON=sys.executable,        # v40: right-click 3D / QT Modeler on any feature
                COWORK_VIEWERS=HERE)                 # v53: layer_orders.py (the order (b) plan)
-    subprocess.Popen(f'"{bat}" --code "{os.path.join(HERE, "qgis_listener.py")}"', env=env,
+    subprocess.Popen(f'"{bat}" --code "{os.path.join(HERE, "qgis_listener_boot.py")}"', env=env,   # CS3
                      creationflags=getattr(subprocess, "DETACHED_PROCESS", 0)
                      | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     return True

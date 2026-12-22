@@ -62,15 +62,22 @@ outside the palette; give one colour two meanings.
    layers directly (never append a clone of a temporary symbol — QGIS's Python crashes).
 3. **Test headless** with QGIS's own Python (`python-qgis-ltr.bat`) on a sample layer: renderer type, categories,
    colours. Only then a live QGIS.
-4. **Bump `LISTENER_VERSION`** in both the listener and the bridge; tell the operator to **close QGIS once**; check
-   the next request shows the new version in `qgis_listener.alive`.
+4. **The open QGIS takes the new listener by itself (code sync, 2026-12-22):** QGIS is started with the small starter
+   `qgis_listener_boot.py`, which reloads `qgis_listener.py` in place within about 5 s of a change (layers, map and
+   window stay; message "Panel link updated"). Check that `qgis_listener.alive` shows the new fingerprint
+   (`h` + the first 8 of the file's sha1, `view_bridge.listener_hash()`). Keep the listener reloadable: everything it
+   creates at start (timer, menus, toolbar, right-click hooks) is created in `start()` and undone in `stop()`; state
+   that must survive goes in `_STATE_KEYS`. Raise `LISTENER_VERSION` in both files only for a change the starter
+   itself cannot take (a QGIS started the old way with `--code qgis_listener.py` must be closed once). Never ask the
+   operator to close a QGIS that runs the starter.
 5. **3D:** add the layer to the 3D page (layers list, legend, preset) and to the copy builder, colours from the
    palette; rebuild the copy; record the build in the status register.
 6. **QT Modeler:** say what its counterpart is (clip type) or "n/a: why" in the viewer table.
 7. Run the checks (viewer table, panel coverage) and say the coverage.
 
 ### D. Before telling the operator it works (the standard's acceptance checklist, viewer part)
-- Headless test passed; listener version bumped if the listener changed; **for every block with `views`**: Show in
+- Headless test passed; after a listener change the open QGIS shows the new fingerprint (`code_sync.py list` shows no
+  OLD qgis); **for every block with `views`**: Show in
   QGIS pressed live (request `status: shown`, layers styled) and Show in 3D pressed live (the page flies there, no
   console errors; a browser `ERR_NO_BUFFER_SPACE` while streaming is harmless). Never report a panel ready from
   code alone.
@@ -78,6 +85,10 @@ outside the palette; give one colour two meanings.
 ## Rules
 - Never drive the viewer windows; files and the listener only.
 - Never start or close QGIS while the operator may have unsaved work — ask them to close it.
+- Test a listener reload on a separate QGIS first (its own `DSM_VIEW_QUEUE` and `LOCALAPPDATA` in a scratch folder),
+  never on the operator's viewer.
+- A new viewer helper (server, watcher) registers with `code_sync.register(kind)` and restarts itself when
+  `code_sync.changed()` (rules R-C1 to R-C5).
 - Rewritten files reload by themselves in QGIS; a file QGIS holds open can block a rebuild — ask the operator to
   close QGIS before a rebuild.
 

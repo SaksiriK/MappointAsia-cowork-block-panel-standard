@@ -73,12 +73,15 @@ Every change made for the study is also a test of the standard. So the question 
 | Document | Role |
 |---|---|
 | `..\README.md` | the folder's index and how it is kept |
+| `Cowork AI Agent Operating Rules.md` | **how the AI agent works**: roles, presses and the operator's word, state from the status script, runs through the controller, building from rows, sessions and records, code sync, data safety, talking to the operator; tool-neutral, with this project's mechanisms in an appendix |
+| `Cowork Adapter Contracts.md` | **what each tool must offer**: viewer (V1-V12), engine (E1-E10), model application (M1-M10), panel toolkit (P1-P6), with tests, the reference adapters, and the adapter card per tool |
 | `Cowork Standard - Overview.md` | this entry point: the parts, where they live, maturity, the working rule |
+| `..\Starting a new project.md` | **the procedure for a new project**: brief, adapter cards, the chain of Blocks, catalog and declaration, overview, one Block end to end, the rest |
 | `..\Building a block panel.md` | **the procedure**: rows, the standard's sections, build on the kit, checks, as built, the AI agent's side |
 | `Cowork Panel Standard.md` | **required** layout, block contract, viewers, builds, jobs, status, gates, Approve, attention, the Panel Table, one source for button states, the acceptance checklist, the audit |
 | `Cowork Panel Table.md` | **generated** from `common\cowork_ui\panel_table.json`: elements, roles, states, rules, exceptions, changes |
 | `Cowork Look and Feel.md` | **generated**: every colour and face the panels use, and what each means |
-| `Cowork Surface Chain Standard.md` | steps that change a surface one after the other |
+| `..\examples\flood_dsm\` | the worked example (in the reference project's `methodology\`, not in the standard repository): the city DSM's surface chain (its policy now Panel Standard §3e), the domain methods 07-12, the history |
 | `..\methods\01-13` | the methods in depth (cowork method, sync, QGIS, 3D, palette, change register, HEC-RAS, terrain test, DSM, solar, watersheds, field survey, quality gates) |
 | Reference project (`E:\HECRAS projects\thung_song`) | the kit (`common\`), three workflows built on it (`flood\`, `dsm\` old and network-first), the rows (`docs\block_rows\`, kit rows `KIT_*`), the coverage tables, the audits (`docs\audits\`) |
 
@@ -91,6 +94,11 @@ updates.
 
 | Date | Change |
 |---|---|
+| 2026-12-22 | `Starting a new project.md`: the phases from nothing to the first approved Block, with a sketch for a digitizing project (operator: "I might ask for an AI to build similar workflow overview and panels for digitizing a vector map from aerial images") |
+| 2026-12-22 | The study's parts moved to `methodology\examples\flood_dsm\` (the surface chain, methods 07-12, the history); cumulative building made general as Panel Standard §3e; the study's button labels moved from the kit's Panel Table to the project's (`role_labels`); methods 03 and 04 marked reference adapters (operator: "Move them") |
+| 2026-12-22 | `Cowork Adapter Contracts.md`: the tools behind the workflow as contracts (viewer, engine, model application, panel toolkit), so another project can use other tools (operator: "the tools and display apps may be different") |
+| 2026-12-22 | `Cowork AI Agent Operating Rules.md`: the AI agent's working rules, until now in the project's guide and the AI agent's notes, gathered tool-neutral so another project and another AI agent start from them (operator: "I want to be able to handover the methodology documents to AI and have it follow the same methodology for another project similar to this") |
+| 2026-12-22 | Code sync (operator: "How can we implement a version control variables that sync version of all QGIS in the panel"; "what else works along this line that needs syncing besides QGIS"): every long-running program registers the code it loaded; QGIS reloads its listener in place, panels and overviews show an older-code line with Reopen, the page helper and watchdogs restart themselves, the status script lists the rest; Panel Table rules R-C1 to R-C5, element S18 (audited), Panel Standard §7 item 12, method 02 rule 17, method 03 "Reload in place" |
 | 2026-12-18 | The standard and the kit separated from the study (operator: "You must separate the standard and cowork methodology from the DSM workflow itself ... I want both to be on github."): the project declares its workflows (`cowork_project.json`) and its rows of the Panel Table (`cowork_panel_table.json`); the kit names none, checked by `common\checks\kit_purity.py` in the Panel Table audit; the standard's own repository `cowork-block-panel-standard` with an example workflow (two Blocks); method 02, last section |
 | 2026-12-15 | Moved into the reference project (`methodology\standard\`) with the methods; maturity as of 2026-12-15 (the table method forced, D1 / D2 on the base, §6g button states from the record, B15 / S14); documents table; the procedure `Building a block panel.md`. |
 | 2026-12-09 | The first audit's fixes, as kit changes: workflow interface, recorded lineage, strict order inside a step, every panel reads the register; maturity updated. |

@@ -150,6 +150,17 @@ def run(cfg_path, mode=None):
                                      role=E.role_of(label, declared=role) or "-", today=today,
                                      engine=None if v is None else v[0], why="" if v is None else v[1],
                                      rule="" if v is None else v[2], ref=ref))
+                # AD10c (2026-12-21): every acting block draws an Accept (F5 d drew none and the audit passed)
+                t_ = str(b.get("title", "")).lower()
+                if not (t_.startswith("approve") or b.get("manual") or str(b.get("makes") or "").lower().startswith(
+                        "n/a: a link")) and not any(str(lab or "").startswith("Accept") for _w, _p, lab, _s in found):
+                    try:
+                        acts = sb._ctl().block_artifacts(r.get("reg_rows") or {}, sb.sid, bid)
+                    except Exception:  # noqa: BLE001
+                        acts = True
+                    if acts:
+                        errors.append((f"{sid} {bid}", f"no Accept drawn (state {sb.states.get(bid)}; rows "
+                                                        "KIT_accept_rows.md AD10b/AD10c)"))
                 if sb.states.get(bid) != "done" and prev_open is None:
                     prev_open = bid
         except Exception:  # noqa: BLE001

@@ -326,8 +326,11 @@ def process(cfg, step, reg=None):
 
 
 def is_view_copy(r):
-    """A viewer's copy (3D, a QGIS layer made when shown): never decides a block's state, never set aside."""
-    return str(r.get("path") or "").startswith("potree:") or "made when shown" in str(r.get("action") or "")
+    """A viewer's copy (3D, a QGIS layer made when shown, the step's QGIS package made from its approval - rows
+    KIT_step_package SP14): never decides a block's state or an approval, never set aside. (The package is made
+    after the Approve: counted as a result, it made every approval stale at once, 2026-12-22.)"""
+    a = str(r.get("action") or "")
+    return str(r.get("path") or "").startswith("potree:") or "made when shown" in a or "step_package.py" in a
 
 
 def approval_stale(reg, step, approval_path, slack_s=5):
@@ -449,6 +452,19 @@ def history(cfg, aid, n=20):
         con.close()
 
 
+def after_run_report(cfg_path, cfg, changed):
+    """BS6: the status script's chain report after a run (block_status.after_run), between two marker lines."""
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import cowork_paths
+    cowork_paths.load_workflow(cfg)
+    from cowork_ui import block_status
+    print("== after the run: the status script (block_status.py) ==")
+    print(block_status.after_run(cfg, os.path.abspath(cfg_path), changed=changed))
+    print("== end of the status report ==")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
@@ -469,6 +485,11 @@ def main():
         rc, done = run_tracked(cfg, cmd, a.by)
         print(f"(status register: {'recorded as built by ' + a.by + ': ' + ', '.join(done) if done else 'no artifact changed'}"
               f"{'' if rc == 0 else f'; the run FAILED (exit {rc}), nothing recorded'})")
+        if not os.environ.get("COWORK_NO_AFTER_RUN"):   # BS6 (rows KIT_status_script_rows.md): every run ends with
+            try:                                         # the status script's report - stale approvals, the next press
+                after_run_report(a.config, cfg, done)
+            except Exception as ex:  # noqa: BLE001 - the report never changes the run's exit code
+                print(f"(after-run status report not available: {ex})")
         sys.exit(rc)
     if a.what == "status":
         reg = status(cfg)

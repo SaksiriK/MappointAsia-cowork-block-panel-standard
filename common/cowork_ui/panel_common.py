@@ -391,6 +391,55 @@ def _has_list(w):
     return False
 
 
+def _has_inputs(w):
+    """W12 (2026-12-21): does this frame hold an edit box (Entry, Text, Spinbox, Combobox)? Then the block is tall and
+    its Accept, drawn at the top, goes out of sight: it is drawn again at the foot."""
+    try:
+        for c in w.winfo_children():
+            if isinstance(c, (tk.Entry, ttk.Entry, tk.Text, tk.Spinbox, ttk.Spinbox, ttk.Combobox)) or _has_inputs(c):
+                return True
+    except tk.TclError:
+        pass
+    return False
+
+
+def code_sync_bar(root, kind, before=None):
+    """CS5 (rows KIT_code_sync): an orange line, hidden while this window runs the code on disk; when a file it loaded
+    changed: "This window runs older code than the files (<file>): Reopen", with a Reopen button that starts the same
+    program with the same arguments and closes this one. Registers the window (CS2) once its imports are done."""
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    import code_sync
+    bar = tk.Frame(root, bg="#fd8d3c")
+    lbl = tk.Label(bar, bg="#fd8d3c", fg="#3d1f00", font=("Segoe UI", 10, "bold"), anchor="w", padx=10, pady=3)
+    lbl.pack(side="left", fill="x", expand=True)
+    start = {"cwd": os.getcwd(), "argv": list(sys.argv), "shown": False}
+
+    def reopen():
+        try:
+            subprocess.Popen([sys.executable] + start["argv"], cwd=start["cwd"],
+                             creationflags=getattr(subprocess, "DETACHED_PROCESS", 0))
+        finally:
+            code_sync.unregister()
+            root.winfo_toplevel().destroy()
+    tk.Button(bar, text="Reopen", command=reopen, bg="#ffffff", relief="raised", padx=8).pack(side="right", padx=6, pady=2)
+
+    def tick():
+        try:
+            ch = code_sync.changed()
+            if ch and not start["shown"]:
+                lbl.config(text=f"This window runs older code than the files ({ch} changed): press Reopen "
+                                "before you trust what it shows")
+                bar.pack(fill="x", side="top", before=before) if before is not None else bar.pack(fill="x", side="top")
+                start["shown"] = True
+        except Exception:  # noqa: BLE001
+            pass
+        root.after(5000, tick)
+    root.after(1500, lambda: (code_sync.register(kind), root.after(5000, tick)))
+    root.winfo_toplevel().bind("<Destroy>", lambda e: code_sync.unregister() if e.widget is root.winfo_toplevel()
+                               else None, add="+")
+    return bar
+
+
 class StepHeader(tk.Frame):
     """The slim band at the top of every step panel: where the step sits in D0-D9, its mode, the AI agent's
     state, and the navigation (← Overview, Previous step (reference), Report, Redo this step).
@@ -419,6 +468,7 @@ class StepHeader(tk.Frame):
         self.redo_btn = kbutton(self.btns, "Redo this step", "move", self.redo)   # tk: the attention layer marks it
         self.apply()
         self.after(500, self.tick)
+        self.code_bar = code_sync_bar(root, "panel", before=self)          # CS5
 
     def lock(self, *widgets):
         """Widgets that change the step (run, settings, approve, permissions): disabled in reference mode."""
@@ -508,6 +558,11 @@ class StepHeader(tk.Frame):
             else:
                 txt, fg = ("AI agent connected" if con else "AI agent not connected - connect..."), \
                     ("#1a7f37" if con else "#a33")
+                try:                               # AW7: the watchdog's own words (since when / last beat)
+                    from . import agent_watch as _aw
+                    txt = _aw.label(self.wf.agent_dir(self.cfg))[1]
+                except Exception:  # noqa: BLE001
+                    pass
             self.agent.config(text=txt, fg=fg, cursor="" if con else "hand2",
                               font=("Segoe UI", 9) if con else ("Segoe UI", 9, "underline"))
             if not getattr(self, "_connect_bound", False):   # rows KIT activation 11.1 C1: the way to connect
@@ -1482,6 +1537,58 @@ def colour_key(parent, kinds=None):
     return f
 
 
+def body_has_accept(fn):
+    """AD5 / S16 (2026-12-20): does a block's body draw a button of its own whose label starts with 'Accept' (read from
+    its code, nested functions and lambdas too)?"""
+    code = getattr(fn, "__code__", None)
+    stack = [code] if code is not None else []
+    while stack:
+        c = stack.pop()
+        if "button" in set(c.co_names) and any(isinstance(k, str) and k.startswith("Accept") for k in c.co_consts):
+            return True
+        stack += [k for k in c.co_consts if hasattr(k, "co_code")]
+    return False
+
+
+def accept_exempt(b):
+    """AD5 (rows KIT_accept_rows.md, 2026-12-20): '' when a block owes an Accept after its action (rule R-S16), else
+    why not: the Approve block, a manual block, its own acceptance action or Accept, a results sequence, a link."""
+    if str(b.get("title", "")).lower().startswith("approve"):
+        return "the Approve block"
+    if b.get("manual"):
+        return "a manual block ('Mark done' is its acceptance)"
+    if b.get("on_accept") or body_has_accept(b.get("body")):
+        return "its own Accept"
+    if b.get("results_seq"):
+        return "its results sequence has the Accept"
+    if str(b.get("makes") or "").lower().startswith("n/a: a link"):
+        return "a link: makes nothing"
+    return ""
+
+
+def record_accept(cfg, sid, bid, by, note="", reg=None):
+    """AD6: an 'accepted' event in the status register for each of the block's artifacts (never stops the panel)."""
+    try:
+        import cowork_paths
+        cowork_paths.setup(dsm=False)
+        import controller
+        ids = [r["id"] for r in controller.block_artifacts(reg or controller.status(cfg), sid, bid)]
+        if ids:
+            controller.record(cfg, "accepted", ids, by, note=note, step=sid, block=bid)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def operator_only(blocks):
+    """AN1 (2026-12-20, rebuild cowork, found on F1 e): a block whose ai_action starts with "never" is the operator's
+    only - ai=False, so the AI tick is disabled and a tick saved earlier no longer makes it wait for the AI agent.
+    Used by StepBlocks and by step_panel.headless_blocks (the checks)."""
+    for b_ in blocks or []:
+        if isinstance(b_, dict) and str(b_.get("ai_action") or "").strip().lower().startswith("never"):
+            b_["ai"] = False
+    return blocks
+
+
 class StepBlocks(ttk.Frame):
     """The step as blocks a, b, c ...: one row per block with a colour for where it stands, two ticks for
     who does it (I do it / AI may do it) and, opened, its tools and buttons.
@@ -1535,6 +1642,7 @@ class StepBlocks(ttk.Frame):
         #                                  counted once the AI agent has finished the blocks before
         self.features = features        # 2026-12-04 (DSM): features(block_id) -> (label, command) under each block
         self._viewers = viewers         # 2026-12-07 (Cowork Panel Standard §3): the blocks' declared viewers
+        operator_only(blocks)           # AN1 (2026-12-20): "never" blocks are the operator's
         self.wf, self.cfg, self.sid, self.defs, self.width = wf, cfg, sid, blocks, width
         self.qgis_xy, self.locked, self.states, self.rows = qgis_xy, False, {}, {}
         # 2026-12-10 (rows KIT_activation, operator "Yes, apply and switch"): every button of a step is switched on or
@@ -1788,56 +1896,33 @@ class StepBlocks(ttk.Frame):
         return c[1]
 
     def refresh(self, force=False):
+        """BS1 (rows KIT_status_script_rows.md, 2026-12-20): the states come from block_status.evaluate - the one
+        calculation the command line, the after-run report and the checks use too; this only draws the answer."""
+        from cowork_ui import block_status as _bs
         reg = self.register(fresh=force)
         stored = self.wf.blocks(self.cfg, self.sid)
         con = self.wf.agent_connected(self.cfg)
-        prev_done, n_done = True, 0
-        blockers = []
-        if self.strict:                       # 2026-12-04: every earlier STEP must be green (approved) too
-            try:
-                all_, _ = self.wf.steps(self.cfg)
-                ids_ = [x["id"] for x in all_]
-                blockers = [x["id"] for x in all_[:ids_.index(self.sid)]       # a provisional acceptance lets
-                            if x["status"] not in ("approved", "accepted (provisional)", "not built")]   # the next
-                # steps go on; 2026-12-12: a step whose panel is not built yet (planned) gates nothing, as in steps()
-            except Exception:  # noqa: BLE001 - the panel never stops for this
-                blockers = []
-            prev_done = not blockers
-        for b in self.defs:
+        ticks = {b["id"]: (self.rows[b["id"]]["me"].get(), self.rows[b["id"]]["ai"].get()) for b in self.defs}
+        try:
+            res = _bs.evaluate(self.wf, self.cfg, self.sid, self.defs, stored, reg, ticks=ticks, strict=self.strict,
+                               job=getattr(self, "job", None), approved=self._approved(),
+                               approval_stale=self.approval_stale, workflow_id=self._workflow(), states=self.states,
+                               connected=con)
+        except Exception as ex:  # noqa: BLE001 - the panel never stops; it says so
+            res = [dict(bid=b["id"], title=b["title"], st="todo", line=f"(could not work out the state: {ex})",
+                        line_shown=None, label=self.COL["todo"][3], own_accept=False, not_connected=False, prov=0,
+                        seq=None, decided=([], []), gated=[], ask_disagreement=None, live=[],
+                        entry=stored.get(b["id"], {})) for b in self.defs]
+        pal = getattr(self.wf.DEF, "PALETTE", None) if self.strict else None
+        n_done = 0
+        for b, x in zip(self.defs, res):
             bid, r = b["id"], self.rows[b["id"]]
-            r["gated"] = list(blockers) if self.strict else []
-            e = stored.get(bid, {})
-            live = [q for q in self.wf.block_requests(self.cfg, self.sid, bid) if q["status"] in ("queued", "working")]
-            # 2026-12-10 (rows KIT rules engine, operator: "the table is the key"): every decision about the step -
-            # state, line, sequence - comes from the rules engine, which reads the panel table's rules and exceptions;
-            # this code only gathers the inputs and draws the answer
-            j_ = getattr(self, "job", None)
-            j_what = (getattr(j_, "what", "") or "") if j_ is not None and j_.busy() else ""
-            if not (j_what and (getattr(j_, "block", None) == bid or j_what.startswith(f"{self.sid} {bid}:"))):
-                j_what = ""
-            try:
-                chk = b["check"](e)
-            except Exception as ex:                       # a check must never take the panel down
-                chk = str(ex)
-            pal = getattr(self.wf.DEF, "PALETTE", None) if self.strict else None
-            c = _engine.Ctx(
-                place={"workflow": self._workflow(), "block": self.sid, "step": bid}, title=b["title"],
-                is_approve=b["title"].lower().startswith("approve"), manual=b.get("manual"), check=chk, entry=e,
-                has_reg=bool(reg), reg_current=lambda bid=bid, reg=reg: self._ctl().block_current(reg, self.sid, bid),
-                job_what=j_what, job_since=(time.strftime("%H:%M", time.localtime(getattr(j_, "t0", time.time())))
-                                            if j_what else ""),
-                live=live, connected=con, me=r["me"].get(), ai=r["ai"].get(),
-                reg_state=lambda bid=bid, reg=reg: self._ctl().block_state(reg, self.sid, bid),
-                seq_of=lambda st_, b=b, live=live, reg=reg: self._sequence(b, st_, bool(live), reg),
-                results=bool(b.get("results_seq")), approval_stale=lambda reg=reg: self.approval_stale(reg),
-                prev_done=prev_done, gated=list(r["gated"]), strict=self.strict,
-                provisional=(lambda bid=bid: (self.wf.DEF.provisional(self.cfg, self.sid) or {}).get(bid)) if pal
-                else None)
-            _engine.step_state(c)
-            st, line = c["st"], c["line"]
-            if c.get("ask_disagreement"):
-                self._ask_disagreement(b, c["ask_disagreement"])
-            r["seq"], r["prov"], r["decided"] = c.get("seq"), c.get("prov") or 0, (c["rules"], c["exceptions"])
+            st, line, e, live = x["st"], x["line"], x["entry"], x["live"]
+            r["gated"] = list(x["gated"])
+            if x.get("ask_disagreement"):
+                self._ask_disagreement(b, x["ask_disagreement"])
+            r["seq"], r["prov"], r["decided"] = x["seq"], x["prov"], x["decided"]
+            r["own_accept"] = x["own_accept"]
             r["reg_rows"] = reg
             self.states[bid] = st
             if r.get("builds_upd"):
@@ -1845,25 +1930,13 @@ class StepBlocks(ttk.Frame):
                     r["builds_upd"](gated=list(r["gated"]) or None)
                 except Exception:  # noqa: BLE001
                     pass
-            prev_done = prev_done and st == "done"
             n_done += st == "done"
-            col, light, dark, label = self.COL[st]
-            if pal and st == "done":                       # R-S11: done, with provisional decisions (purple)
-                if r["prov"]:
-                    col, light, dark = pal["purple"][:3]
-                    label = f"~ done, {r['prov']} provisional"
-                else:
-                    label = "✓ done"
-            if st in ("ai_wait", "ready_ai") and (st == "ai_wait" or r["ai"].get()):
-                try:                       # 2026-12-10 (operator: F5 d waited for an AI agent that was not connected):
-                    if not self.wf.agent_connected(self.cfg):      # the block says so and what to do
-                        col, light, dark = "#E24B4A", "#FCEBEB", "#791F1F"
-                        label = ("waiting for the AI agent: NOT CONNECTED" if st == "ai_wait"
-                                 else "needs the AI agent: NOT CONNECTED")
-                        line = ("The AI agent is not connected, so nothing will happen. Open Claude in this folder and "
-                                "say 'do the AI agent's to-do'; or do it yourself ('I do it' / Skip).  " + (line or ""))
-                except Exception:  # noqa: BLE001 - never stops the panel
-                    pass
+            col, light, dark, _l = self.COL[st]
+            label = x["label"]
+            if pal and st == "done" and r["prov"]:            # R-S11: done, with provisional decisions (purple)
+                col, light, dark = pal["purple"][:3]
+            if x["not_connected"]:
+                col, light, dark = "#E24B4A", "#FCEBEB", "#791F1F"
             r["bar"].config(bg=col)
             r["letter"].config(bg=light, fg=dark)
             r["pill"].config(text=label, bg=light, fg=dark)
@@ -1875,12 +1948,10 @@ class StepBlocks(ttk.Frame):
             if st == "review" and not r["open"] and not r["auto_opened"]:
                 r["auto_opened"] = True
                 self.toggle(bid, refresh=False)
-            if c.get("line_shown"):                        # R-S15: locked until ... is green
-                r["line"].config(text=c["line_shown"])
-            if st != "done":
-                blockers.append(bid)
+            if x.get("line_shown"):                        # R-S15: locked until ... is green
+                r["line"].config(text=x["line_shown"])
             key = (st, r["me"].get(), r["ai"].get(), e.get("by"), e.get("result"), self.locked, bool(live),
-                   tuple(r["gated"]), r.get("prov"))
+                   tuple(r["gated"]), r.get("prov"), r["own_accept"])
             if r["open"] and (force or key != r["key"]):
                 r["key"] = key
                 self._footer(b, r, st, e, live)
@@ -1914,7 +1985,8 @@ class StepBlocks(ttk.Frame):
                                "gated": {b["id"]: list(self.rows[b["id"]].get("gated") or []) for b in self.defs},
                                "mode": getattr(self.header, "mode", "") if self.header is not None else "",
                                    "titles": {b["id"]: b["title"] for b in self.defs},
-                                   "buttons": merged_}, fh, indent=1)
+                                   "buttons": merged_,
+                                   "grey": dict(getattr(self, "_grey_labels", {}) or {})}, fh, indent=1)   # AD11
                 except OSError:
                     pass
         for up_, (fold_, cmd_) in list(self.pending_approval.items()):
@@ -2031,6 +2103,11 @@ class StepBlocks(ttk.Frame):
         except Exception:  # noqa: BLE001 - never takes the panel down
             pass
 
+    def _accept_after(self, b, e, reg):
+        """BS1: block_status.accept_after (kept for callers)."""
+        from cowork_ui import block_status as _bs
+        return _bs.accept_after(self.wf, self.cfg, self.sid, b, e, reg)
+
     def approval_stale(self, reg=None):
         """'' when the step's approval.json still holds, else why not (controller.approval_stale). An approved step
         whose results changed after the approval is not approved any more: no 'Redo this step' - the panel switches
@@ -2076,7 +2153,8 @@ class StepBlocks(ttk.Frame):
                 return h_
             steps.append(dict(bid=bid, title=b["title"], st=self.states.get(bid), gated=r.get("gated"),
                               seq=r.get("seq"), ai_on=r["ai"].get() and b.get("ai", True), next=b.get("next"),
-                              how=how, line=r["line"].cget("text") or "", prov=r.get("prov")))
+                              how=how, line=r["line"].cget("text") or "", prov=r.get("prov"),
+                              own=bool(r.get("own_accept"))))
         return _engine.Ctx(sid=self.sid, place={"workflow": self._workflow(), "block": self.sid}, ref=ref,
                            pointer=A.hints(self.wf.agent_dir(self.cfg)).get(self.sid), skip_pointer=skip_pointer,
                            steps=steps)
@@ -2095,22 +2173,28 @@ class StepBlocks(ttk.Frame):
         """2026-12-10: the enabled buttons each drawn block shows (blocks_shown.json 'buttons'), so the AI agent's
         `point` can refuse a button the block does not have (a stale pointer framed nothing)."""
         A, out = _attention(), {}
+        hold = {"grey": []}
 
         def walk(w, acc):
             for c in w.winfo_children():
                 try:
                     if c.winfo_class() in ("Button", "Menubutton", "TButton") and str(c.cget("state")) != "disabled":
                         acc.append(A.label_of(c))
+                    elif c.winfo_class() in ("Button", "TButton"):              # AD11: the grey ones too
+                        hold["grey"].append(A.label_of(c))
                     elif hasattr(c, "refresh") and hasattr(c, "button"):     # an Approve box
                         acc.append(A.label_of(c))
                 except Exception:  # noqa: BLE001
                     pass
                 walk(c, acc)
+        grey = {}
         for bid, r in self.rows.items():
             if r.get("built") or r["open"]:
-                acc = []
+                acc, hold["grey"] = [], []
                 walk(r["body"], acc)
                 out[bid] = [x for x in acc if x]
+                grey[bid] = [x for x in hold["grey"] if x]
+        self._grey_labels = grey
         return out
 
     def _ask_disagreement(self, b, check_line):
@@ -2208,7 +2292,9 @@ class StepBlocks(ttk.Frame):
                     def bg(x):                              # button that is not looking / moving
                         x = getattr(x, "button", x)
                         return getattr(x, "_attn_orig", {}).get("bg") or str(x.cget("bg"))
-                    for want in (BTN["run"][0], BTN["approve"][0], None):
+                    order_ = ((BTN["approve"][0], BTN["run"][0], None) if not r["def"].get("ai", True)
+                              else (BTN["run"][0], BTN["approve"][0], None))    # R-A11: an operator-only block's
+                    for want in order_:                                          # own Accept first (2026-12-20)
                         w = next((x for x in bs if (hasattr(x, "refresh") and want is None) or
                                   (want and bg(x) == want) or
                                   (want is None and bg(x) not in (BTN["look"][0], BTN["move"][0], BTN["qgis"][0],
@@ -2287,7 +2373,8 @@ class StepBlocks(ttk.Frame):
         ans = _engine.activation(dict(bid=bid, st=st, gated=r.get("gated"), prov=r.get("prov"),
                                       line=r["line"].cget("text"), disagree="R-S4" in dec,
                                       set_aside="R-S7" in dec and st == "todo", before=before, seq=r.get("seq"),
-                                      results=bool(b.get("results_seq"))), ref=ref)
+                                      results=bool(b.get("results_seq")),
+                                      operator_only=(not b.get("ai", True) and accept_exempt(b) == "its own Accept")), ref=ref)   # R-A11
         runs = {}
         for x in (b.get("builds") or []):
             for lab, _fn in (x.get("run") or []):
@@ -2379,9 +2466,37 @@ class StepBlocks(ttk.Frame):
                 sequence_row(sf, sq_)
             except Exception:  # noqa: BLE001 - never stops the panel
                 pass
-        elif (b.get("ai", True) and r["ai"].get() and st != "done"
+        elif (b.get("ai", True) and r["ai"].get() and st != "done" and not r.get("own_accept")
                 and not b["title"].lower().startswith("approve")):
             self._ai_sequence(f, st, bool(live))
+        if st == "review" and r.get("own_accept"):         # AD4 (R-S16): the operator's own action waits for an
+            tk.Label(f, text="Done: look at the result (the viewers below), then press Accept. The AI agent presses "  # Accept
+                     "it only when you tell it to, as the operator.", wraplength=self.width - 60, justify="left",
+                     anchor="w").pack(fill="x")
+            row = ttk.Frame(f)
+            row.pack(fill="x", pady=2)
+            acc = (kbutton(row, "Accept", "approve", lambda: self._accept(b), state="disabled" if (
+                self.locked or r.get("gated")) else "normal") if self.strict else
+                   ttk.Button(row, text="Accept", command=lambda: self._accept(b),
+                              state="disabled" if (self.locked or r.get("gated")) else "normal"))
+            acc.pack(side="left", padx=4)
+            if _has_list(r["tools"]) or _has_inputs(r["tools"]):      # W12: again at the foot, same state
+                try:
+                    f2 = tk.Frame(r["tools"].master)
+                    f2.pack(fill="x", after=r["tools"], pady=(4, 2))
+                    r["foot2"] = f2
+                    tk.Label(f2, text="Your action (at the top of this block): ", font=("Segoe UI", 9),
+                             anchor="w").pack(side="left")
+                    st_ = "disabled" if (self.locked or r.get("gated")) else "normal"
+                    (kbutton(f2, "Accept", "approve", lambda: self._accept(b), state=st_) if self.strict else
+                     ttk.Button(f2, text="Accept", command=lambda: self._accept(b), state=st_)).pack(side="left", padx=4)
+                except tk.TclError:
+                    pass
+            self._rerun_buttons(lambda p_, t_, k_, c_, state="normal": (
+                kbutton(p_, t_, k_, c_, state=state) if self.strict else ttk.Button(p_, text=t_, command=c_,
+                                                                                   state=state)), row, b, r,
+                "disabled" if (self.locked or r.get("gated")) else "normal")
+            return
         if st == "review":
             tk.Label(f, text=e.get("result", ""), wraplength=self.width - 60, justify="left", anchor="w"
                      ).pack(fill="x")
@@ -2402,7 +2517,7 @@ class StepBlocks(ttk.Frame):
                 B(row, "Show in QGIS", "look", lambda: self._qgis(e["layers"], b)).pack(side="left", padx=4)
             B(row, "Accept", "approve", lambda: self._accept(b), dis).pack(side="left", padx=4)
             B(row, "Send back with a note...", "move", lambda: self._send_back(b), dis).pack(side="left", padx=4)
-            if _has_list(r["tools"]):                # W8 (2026-12-15, D1 f): a review list pushes the Accept out of
+            if _has_list(r["tools"]) or _has_inputs(r["tools"]):   # W8 (2026-12-15, D1 f) / W12 (2026-12-21, F6 a): a review list or an edit box pushes the Accept out of
                 try:                                 # sight: the same two buttons again where the list ends
                     f2 = tk.Frame(r["tools"].master)
                     f2.pack(fill="x", after=r["tools"], pady=(4, 2))
@@ -2417,10 +2532,13 @@ class StepBlocks(ttk.Frame):
         if live:
             B(row, "Stop the AI agent on this", "ai", lambda: [self.wf.set_request(self.cfg, q["id"], status="revoked",
                                                             result="stopped by the operator") for q in live], dis).pack(side="left")
+            self._grey_accept(B, row, b, r, st, e, "the AI agent is working on it")
             return
         sq_ = r.get("seq")
         if sq_ and sq_.get("wanted") == "Accept" and st in ("waiting", "redo"):   # Accept (the review read or skipped)
             B(row, "Accept", "approve", lambda: self._accept(b), dis).pack(side="left", padx=(0, 6))
+        else:
+            self._grey_accept(B, row, b, r, st, e)       # AD10: the Accept is always there
         ai_ok = b.get("ai", True) and r["ai"].get()
         if ai_ok and st != "done" and not (sq_ and len(sq_["items"]) >= 2):
             B(row, "Ask the AI agent to do it...", "ai", lambda: self._ask(b, "do"), dis).pack(side="left", padx=(0, 6))
@@ -2439,6 +2557,37 @@ class StepBlocks(ttk.Frame):
         elif st == "done" and b.get("ai", True) and e.get("by") != "agent":
             B(row, "Ask the AI agent to check this...", "ai", lambda: self._ask(b, "check"), dis).pack(side="left", padx=(0, 6))
         self._rerun_buttons(B, row, b, r, dis)
+
+    def _grey_accept(self, B, row, b, r, st, e, why=None):
+        """AD10 (rows KIT_accept_rows.md): an acting block that is not exempt always shows its Accept - grey here
+        (it is active only in 'to accept'), with what comes first beside it. AD10b (2026-12-21): a results-sequence
+        block too, until its sequence reaches the Accept (F5 d drew none)."""
+        ex_ = accept_exempt(b)
+        sq_ = r.get("seq") if b.get("results_seq") else None
+        if ex_ and not (sq_ and ex_.startswith("its results sequence")):
+            return
+        try:
+            if not self._ctl().block_artifacts(r.get("reg_rows") or {}, self.sid, b["id"]):
+                return                                  # no action the panel can see (audit S16 says so)
+        except Exception:  # noqa: BLE001
+            return
+        if why is None and sq_ and sq_.get("wanted") and st != "done":      # AD10b: the sequence's next press first
+            why = f"first: {sq_['wanted']}" + (" - the report changed since you last opened it"
+                                               if "changed" in str(r["line"].cget("text") or "") else "")
+        if why is None:
+            if st == "done":
+                why = ("accepted " + str(e.get("accepted"))[5:]) if e.get("accepted") else "done, nothing new to accept"
+            else:
+                ln = str(r["line"].cget("text") or "").split("  ·  ")[0].strip()
+                why = "first: " + (ln[:110] + ("..." if len(ln) > 110 else "") if ln else "the block's work")
+        w = B(row, "Accept", "approve", lambda: self._accept(b), "disabled")
+        w.pack(side="left", padx=(0, 4))
+        try:
+            w._engine_why = why
+        except Exception:  # noqa: BLE001
+            pass
+        tk.Label(row, text=f"({why})", fg="#666", font=("Segoe UI", 8), wraplength=max(200, self.width - 360),
+                 justify="left").pack(side="left", padx=(0, 8))
 
     # ---------------------------------------------------------------- rerun (2026-12-08, operator: "start from the
     # beginning by having a rerun block button so we can check the flow")
@@ -2550,28 +2699,18 @@ class StepBlocks(ttk.Frame):
             except Exception:  # noqa: BLE001
                 pass
         st_ = self.states.get(b["id"])
-        self.wf.set_block(self.cfg, self.sid, b["id"], state="done", by="agent" if st_ == "review" else "operator",
-                          accepted=time.strftime("%Y-%m-%d %H:%M"))
+        ai_result = st_ == "review" and not self.rows[b["id"]].get("own_accept")
+        self.wf.set_block(self.cfg, self.sid, b["id"], state="done", by="agent" if ai_result else "operator",
+                          accepted=time.strftime("%Y-%m-%d %H:%M"), accepted_t=time.time(),
+                          accepted_by="operator")
+        record_accept(self.cfg, self.sid, b["id"], "operator (panel: Accept)",
+                      reg=self.rows[b["id"]].get("reg_rows"))   # AD6
         self.refresh(force=True)
 
     def _sequence(self, b, st, live, reg=None):
-        """The step's presses in order (R-Q1-Q3 of the rules engine; rows F4 section 13, standard §6c): None for a
-        block with no press, else {items, cur, wanted, text, phase, accepted, press_stale, skipped_i}."""
-        import viewer_actions as va
-        from cowork_ui import report_review as _rr
-        presses = [x for x in (b.get("builds") or []) if x.get("run")]
-        rs = b.get("results_seq")
-        if not presses and not rs:
-            return None
-        states = []
-        for x in presses:
-            try:
-                states.append(va.build_state(x, reg, self.cfg)[0])
-            except Exception:  # noqa: BLE001
-                states.append("todo")
-        q = _rr.sequence(rs["review"], rs["stamp"](), "done", live, self._approved()) if rs else None
-        return _engine.sequence(states, [x.get("seq") or x["run"][0][0] for x in presses],
-                                [x["title"] for x in presses], [x["run"][0][0] for x in presses], q, self.sid, st)
+        """BS1: block_status.sequence (the step's presses in order, R-Q1-Q3)."""
+        from cowork_ui import block_status as _bs
+        return _bs.sequence(self.cfg, self.sid, b, st, live, reg, self._approved())
 
     def _approved(self):
         """The step's Approve block is done (from the last refresh)."""

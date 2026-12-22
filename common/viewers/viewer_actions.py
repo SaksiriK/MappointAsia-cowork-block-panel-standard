@@ -100,7 +100,7 @@ class Viewers:
             c = self.centre()
             if c:
                 x, y, geom = c
-        ok, m = vb.show_3d(d, x, y, label or f"{self.sid} {spec.get('preset', '')}".strip(),
+        ok, m = vb.show_3d(d, x, y, label or spec.get("label") or f"{self.sid} {spec.get('preset', '')}".strip(),
                            step=spec.get("preset") or self.sid, geom=geom)
         return ok, m + (f" - {msg}" if msg else "")
 

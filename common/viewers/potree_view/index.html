@@ -204,12 +204,15 @@
     r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
   }
   // ---- the HEC-RAS features (2026-12-04): the register's lines and outlines, 0.4 m above DSM v1, QGIS's colours
-  const feat = {objs: [], layers: {}};
+  // 2026-12-21 (rows HL12b): the lines come in sets (the register's "hecras", and the project's own, e.g. the city
+  // model's BC lines and culverts), each with its own tick box; a step's preset may say which sets are on
+  const feat = {objs: [], layers: {}, sets: {}};
   try {
     const fj = await (await fetch("features.json", {cache: "no-store"})).json();
     const byLayer = {};
     for (const f of (fj.features || [])) (byLayer[f.layer] = byLayer[f.layer] || {title: f.title, colour: f.colour,
-                                                                                 items: []}).items.push(f);
+                                          set: f.set || "hecras", set_title: f.set_title || "HEC-RAS features",
+                                          items: []}).items.push(f);
     for (const [lay, L] of Object.entries(byLayer)) {
       const pos = [];
       for (const f of L.items) for (const part of f.xyz) for (let i = 0; i + 1 < part.length; i++)
@@ -219,20 +222,25 @@
       const ln = new THREE.LineSegments(g, new THREE.LineBasicMaterial({color: L.colour, depthTest: false}));
       ln.renderOrder = 10; ln.visible = false; ln.frustumCulled = false;
       viewer.scene.scene.add(ln);
-      feat.objs.push(ln); feat.layers[lay] = {title: L.title, colour: L.colour, n: L.items.length};
+      feat.objs.push(ln); feat.layers[lay] = {title: L.title, colour: L.colour, n: L.items.length, set: L.set, obj: ln};
+      const S = feat.sets[L.set] = feat.sets[L.set] || {title: L.set_title, objs: [], n: 0};
+      S.objs.push(ln); S.n += L.items.length;
     }
     if (feat.objs.length) {
       const h = document.createElement("div"); h.className = "grp"; h.textContent = "HEC-RAS"; rows.appendChild(h);
-      const r = document.createElement("div"); r.className = "row";
-      const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_features";
-      const lb = document.createElement("label"); lb.htmlFor = cb.id;
-      lb.textContent = `HEC-RAS features (${(fj.features || []).length})`;
-      r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
-      feat.cb = cb;
-      cb.onclick = () => { feat.objs.forEach(o => o.visible = cb.checked); legend(); };
+      for (const [k, S] of Object.entries(feat.sets)) {
+        const r = document.createElement("div"); r.className = "row";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "cb_features_" + k;
+        const lb = document.createElement("label"); lb.htmlFor = cb.id; lb.textContent = `${S.title} (${S.n})`;
+        r.appendChild(cb); r.appendChild(lb); rows.appendChild(r);
+        S.cb = cb;
+        cb.onclick = () => { S.objs.forEach(o => o.visible = cb.checked); legend(); };
+      }
+      feat.cb = (feat.sets.hecras || Object.values(feat.sets)[0]).cb;
     }
   } catch (e) { console.warn("HEC-RAS features not loaded", e); }
-  const showFeatures = (on) => { if (feat.cb) { feat.cb.checked = on; feat.objs.forEach(o => o.visible = on); } };
+  const showSet = (k, on) => { const S = feat.sets[k]; if (S) { S.cb.checked = on; S.objs.forEach(o => o.visible = on); } };
+  const showFeatures = (on) => showSet("hecras", on);
 
   // ---- the change register (2026-12-05): each later change as a label in its state's colour; a list flies there
   try {
@@ -247,6 +255,7 @@
       const sel = document.createElement("select");
       const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "fly to..."; sel.appendChild(o0);
       const ann = [];
+      window.__changesCb = cb;                     // 2026-12-21 (HL12c): a preset may hide the change labels
       for (const c of chs) {
         const a = new Potree.Annotation({position: [c.x, c.y, c.z + 3],
                                          title: `${c.label} (${c.state})`,
@@ -424,9 +433,14 @@
     const pr = (man.presets || {})[step];
     if (!pr || step === presetStep) return;          // within a step the operator's ticks stay
     presetStep = step;
-    if (meta.d1_classes) { setVis("d1_classes", true); setCol("d1_classes", pr.points); }
+    if (meta.d1_classes) {                 // 2026-12-21 (HL12c): points null = the point cloud off at the start
+      setVis("d1_classes", pr.points !== null); if (pr.points) setCol("d1_classes", pr.points); }
     for (const o of Object.keys(ui)) if (ui[o].grp === "surface") setVis(o, false);
     if (pr.surface && meta[pr.surface[0]]) { setVis(pr.surface[0], true); setCol(pr.surface[0], pr.surface[1]); }
+    // 2026-12-21 (rows HL12c): the line sets on at the start, and whether the change register's labels show
+    if (pr.features) for (const k of Object.keys(feat.sets)) showSet(k, pr.features.includes(k));
+    if (pr.changes !== undefined && window.__changesCb) {
+      const c = window.__changesCb; if (c.checked !== !!pr.changes) c.click(); }
     try { if (window.__chanPreset) window.__chanPreset(step); } catch (e) { }
   }
   // ---- the legend: only for what is on (classes / height / change); true colour needs none
@@ -447,9 +461,9 @@
                `item's box${groundZ != null ? ` (${groundZ.toFixed(1)} m)` : ""}</div>`);
       for (const [c, t] of (LEG.height || [])) out.push(sw(c, t));
     }
-    if (feat.cb && feat.cb.checked) {
-      out.push(`<div class="t">HEC-RAS features</div>`);
-      for (const L of Object.values(feat.layers)) out.push(sw(L.colour, `${L.title} (${L.n})`));
+    for (const [k, S] of Object.entries(feat.sets)) if (S.cb && S.cb.checked) {      // HL12b: per set
+      out.push(`<div class="t">${S.title}</div>`);
+      for (const L of Object.values(feat.layers)) if (L.set === k) out.push(sw(L.colour, `${L.title} (${L.n})`));
     }
     const rgb = surf.filter(n => ui[n].sel && ui[n].sel.value === "rgba");
     if (rgb.includes("dsm_v1_change")) {
@@ -538,9 +552,13 @@
           viewer.setClipTask(Potree.ClipTask.SHOW_INSIDE);
         }
         const B = g.box || {x: g.x, y: g.y, len: 80, wid: 80, ang: 0};
-        box.position.set(B.x, B.y, z + 20);
+        // the box: 80 m below to 120 m above the ground at the spot, widened to the lowest ground - 10 m and the
+        // highest ground + 60 m inside it (2026-12-21, rows HL12e: a hill in the box kept whole)
+        const zlo = Math.min(z - 80, g.zspan ? g.zspan[0] - 10 : z - 80);
+        const zhi = Math.max(z + 120, g.zspan ? g.zspan[1] + 60 : z + 120);
+        box.position.set(B.x, B.y, (zlo + zhi) / 2);
         box.rotation.set(0, 0, B.ang);
-        box.scale.set(B.len, B.wid, 200);
+        box.scale.set(B.len, B.wid, zhi - zlo);
         box.update && box.update();
         // looked at across the item (from its south side), about 55 degrees down, the box filling the window
         const S = Math.max(B.len, B.wid * 1.6);

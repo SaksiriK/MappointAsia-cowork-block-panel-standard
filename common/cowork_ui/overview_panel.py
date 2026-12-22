@@ -29,6 +29,7 @@ def panel(cfg_path):
     from . import panel_common as pc
 
     cfg = json.load(open(cfg_path, encoding="utf-8"))
+    cfg_t = {"t": os.path.getmtime(cfg_path)}   # BS10: read the site file again when it changes
     st = {"steps": [], "next": None, "remarks": [], "acts": [], "reqs": [], "open": {}, "lang": "en"}
 
     root = tk.Tk()
@@ -36,8 +37,8 @@ def panel(cfg_path):
     root.geometry("1450x900")
     top = tk.Frame(root)
     top.pack(fill="x")
+    pc.code_sync_bar(root, "overview", before=top)                       # CS5 (rows KIT_code_sync)
     now_lbl = tk.Label(top, text="", font=("Segoe UI", 12, "bold"), anchor="w", padx=10, pady=8)
-    now_lbl.pack(side="left", fill="x", expand=True)
     agent_lbl = tk.Label(top, text="", font=("Segoe UI", 10), padx=6)
     agent_lbl.pack(side="right")
 
@@ -59,6 +60,21 @@ def panel(cfg_path):
     if hasattr(wf.DEF, "changes_window"):              # 2026-12-05 (DSM): the change register, all steps
         tk.Button(top, text="Changes (all steps)", command=lambda: wf.DEF.changes_window(root, cfg, cfg_path)
                   ).pack(side="right", padx=6)
+    def packages():                                   # 2026-12-22 (rows KIT_step_package_rows.md SP12)
+        import subprocess
+        import sys
+        sp_ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "viewers", "step_package.py")
+        env = dict(os.environ)
+        mod = type(wf.DEF).__module__.split(".")[-1]        # the workflow (variant) this overview shows
+        if mod not in ("workflow", "__main__"):
+            env["COWORK_WORKFLOW"] = mod
+        subprocess.Popen([sys.executable, sp_, "--config", os.path.abspath(cfg_path), "open"], env=env,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    tk.Button(top, text="Step packages (QGIS)", command=packages).pack(side="right", padx=6)
+    # 2026-12-22 (operator: "the buttons at the top ... got covered up"): the label is packed AFTER the buttons, so a
+    # long 'Now' text takes only the space left and wraps; it never pushes the buttons out of the row
+    now_lbl.pack(side="left", fill="x", expand=True)
+    now_lbl.bind("<Configure>", lambda e: now_lbl.config(wraplength=max(200, e.width - 20)))
     hf = ttk.Frame(root, padding=(10, 0))
     hf.pack(fill="x")
     pc.explain_buttons(hf, wf.DEF.overview_doc)
@@ -365,6 +381,15 @@ def panel(cfg_path):
             rt.selection_set(keep)
 
     def refresh():
+        try:                               # BS10 (2026-12-20): the site file changed (e.g. main_scenario): read it again
+            t_ = os.path.getmtime(cfg_path)
+            if t_ != cfg_t["t"]:
+                new_ = json.load(open(cfg_path, encoding="utf-8"))
+                cfg.clear()
+                cfg.update(new_)
+                cfg_t["t"] = t_
+        except (OSError, ValueError):
+            pass
         st["steps"], st["next"] = wf.steps(cfg)
         st["remarks"] = wf.remarks(cfg)
         st["acts"], st["reqs"] = wf.activity(cfg, 100), wf.agent_requests(cfg)
@@ -374,7 +399,12 @@ def panel(cfg_path):
             w.config(bg=STATE_BG[kind])
         now_lbl.config(text=text)
         con = wf.agent_connected(cfg)
-        agent_lbl.config(text="AI agent connected" if con else "AI agent not connected - connect...",
+        try:                                       # AW7: the watchdog's own words (since when / last beat)
+            from . import agent_watch as _aw
+            _c, _txt = _aw.label(wf.agent_dir(cfg))
+        except Exception:  # noqa: BLE001
+            _txt = "AI agent connected" if con else "AI agent not connected - connect..."
+        agent_lbl.config(text=_txt,
                          fg="#1a7f37" if con else "#a33", cursor="" if con else "hand2")
         if not getattr(agent_lbl, "_connect_bound", False):     # rows KIT activation 11.1 C1
             from . import panel_common as _pc

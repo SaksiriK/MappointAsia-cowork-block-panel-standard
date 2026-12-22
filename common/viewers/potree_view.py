@@ -238,9 +238,17 @@ def cmd_serve(cfg):
                 try:
                     import hecras_features as hf
                     d = hf.load(cfg)
-                    return self._json({"date": d.get("date"), "features": [
-                        {k: x[k] for k in ("id", "layer", "title", "colour", "step", "block", "route", "decided",
-                                           "in_dsm", "xyz")} for x in d.get("features", [])]})
+                    fs = [{**{k: x[k] for k in ("id", "layer", "title", "colour", "step", "block", "route", "decided",
+                                                "in_dsm", "xyz")}, "set": "hecras", "set_title": "HEC-RAS features"}
+                          for x in d.get("features", [])]
+                    # 2026-12-21 (rows HL12b): the project's table may add line sets of its own (field `set`, its
+                    # title `set_title`); each gets its own tick box on the page
+                    if hasattr(_T, "features"):
+                        try:
+                            fs += list(_T.features(cfg) or [])
+                        except Exception as e:  # noqa: BLE001 - the register's lines still show
+                            log(f"the table's line sets: {e}")
+                    return self._json({"date": d.get("date"), "features": fs})
                 except Exception as e:  # noqa: BLE001
                     return self._json({"features": [], "error": str(e)})
             if p == "clouds.json":
@@ -413,7 +421,7 @@ def cmd_goto(cfg, cfg_path, x, y, label="spot", step=None, geom=None, features=F
         except Exception:  # noqa: BLE001 - a bad outline: the 80 m square
             geom = None
     cx, cy, L, W, ang = item_box(x, y, geom)
-    z, zr = None, None
+    z, zr, zspan = None, None, None
     gp = _T.goto_ground(cfg) if hasattr(_T, "goto_ground") else None      # the ground the box's heights come from
     if gp and os.path.exists(gp):
         with rasterio.open(gp) as s:
@@ -427,14 +435,35 @@ def cmd_goto(cfg, cfg_path, x, y, label="spot", step=None, geom=None, features=F
             if np.isfinite(a).any():                 # the typical ground in the box: brown; water below, roofs above
                 zg = float(np.nanmedian(a))
                 zr = [round(zg + GROUND_SCALE[0][0], 2), round(zg + GROUND_SCALE[-1][0], 2)]
+                # 2026-12-21 (rows HL12e): the lowest and highest ground in the box, so the clip box keeps a hill
+                # whole (reference project: the 209 m limestone hill in the town lost its top to the 200 m box)
+                zspan = [round(float(np.nanmin(a)), 2), round(float(np.nanmax(a)), 2)]
                 if z is None:
                     z = zg
+    # 2026-12-21 (rows M3D4): grounds of the project's other surfaces (e.g. a coarse mountain ground beyond the city's
+    # LiDAR) widen the box's height span, so a mountain box is not cut at the city's heights
+    for ep in (_T.box_grounds(cfg) if hasattr(_T, "box_grounds") else []):
+        if not ep or not os.path.exists(ep):
+            continue
+        try:
+            with rasterio.open(ep) as s:
+                h = max(L, W) / 2 + 20
+                a = s.read(1, window=from_bounds(cx - h, cy - h, cx + h, cy + h, s.transform), boundless=True,
+                           fill_value=np.nan, out_shape=(200, 200)).astype(float)
+        except Exception:  # noqa: BLE001 - a ground that cannot be read widens nothing
+            continue
+        a[a < -1000] = np.nan
+        if np.isfinite(a).any():
+            lo, hi = float(np.nanmin(a)), float(np.nanmax(a))
+            zspan = [round(min(lo, zspan[0]), 2), round(max(hi, zspan[1]), 2)] if zspan else [round(lo, 2), round(hi, 2)]
+            if z is None:
+                z = float(np.nanmedian(a))
     step = (step or label.split(" ")[0] or "").upper()
     step = next((k for k in PRESETS if k.upper() == step), step)   # 2026-12-09: "F4a" upper-cased was no preset
     g = {"id": time.strftime("%Y%m%d_%H%M%S") + f"_{x:.0f}_{y:.0f}", "x": x, "y": y, "z": z, "zrange": zr,
          "scale": [[round((d - GROUND_SCALE[0][0]) / (GROUND_SCALE[-1][0] - GROUND_SCALE[0][0]), 4), c]
                    for d, c in GROUND_SCALE], "label": label, "step": step if step in PRESETS else None,
-         "features": bool(features), "box": {"x": cx, "y": cy, "len": round(L, 1), "wid": round(W, 1), "ang": round(ang, 4),
+         "features": bool(features), "zspan": zspan, "box": {"x": cx, "y": cy, "len": round(L, 1), "wid": round(W, 1), "ang": round(ang, 4),
                  "deg": round(math.degrees(ang), 1)}}
     try:
         g["refresh"] = refresh_surfaces(cfg, cfg_path)

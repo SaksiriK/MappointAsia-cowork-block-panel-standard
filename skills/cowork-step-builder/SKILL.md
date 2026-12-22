@@ -174,7 +174,11 @@ never a colour against the register.
    styles, reserved colours misused).
 3. **Status register:** `status_db.py … write` (artifacts table, owed actions); if the register or the chain changed,
    run the audit `test_status_db.py` (dependency rules on made-up times, agreement with the chain, gaps, database).
-4. **Compile** every changed module; headless QGIS test if the listener changed; bump the listener version.
+4. **Compile** every changed module; headless QGIS test if the listener changed (the open QGIS reloads it itself).
+4a. **Code sync (S18, rules R-C1 to R-C5):** `python common\code_sync.py list` after every kit change: reopen the
+   panels you started (their Reopen button or close and start them), tell the operator about the windows they
+   opened, and never trust or operate a panel marked OLD. A new long-running program (panel kind, viewer,
+   helper, server) is built with its registration and its reaction (reload, older-code line, restart).
 5. **Live acceptance** (the standard's checklist, §7): open the panel in work mode on screen; press Show in QGIS
    and Show in 3D for each block with views; run one short job (blue → done, never stuck blue; close and reopen
    during a job); send one AI request (picked up, or "not connected" shown). Only then call the panel ready.
@@ -186,6 +190,8 @@ never a colour against the register.
 - One source per fact; status worked out from files.
 - A step is tested without later steps' data.
 - Document the same day.
+- A program you started keeps its code until it is reopened: the fix for a panel that shows something wrong after
+  a kit change is often a Reopen, and the question to ask is why the check did not say so (2026-12-22).
 
 ## Where the reference code is (Thung Song, 2026)
 `E:\HECRAS projects\thung_song\common\` (shared by the DSM and flood workflows since 2026-12-06):

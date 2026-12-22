@@ -9,7 +9,7 @@ requests and activity, the viewer requests (view_requests\*.json: what was looke
 the runs' logs (*.log: command, time, result), approval.json, the step's remarks, and the status register's rows.
 
     python common\cowork_ui\process_record.py --workflow flood --config pipeline\site.json --step F1 [--open]
-    python common\cowork_ui\process_record.py --workflow dsm --config dsm\sites\thung_song\dsm_site.json --step D5
+    python common\cowork_ui\process_record.py --workflow <workflow> --config <site file> --step <Block>
 
 Writes reports\cowork_records\<step folder>_process.md (+ .html with --open). The step report (EN + TH) says what
 the result is; this record says how it was reached (the cowork process), for the operator, a reviewer and the next

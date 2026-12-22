@@ -64,6 +64,10 @@ def table():
                     T[k] = {**(T.get(k) or {}), **P[k]}
                 elif isinstance(P.get(k), list):
                     T[k] = list(T.get(k) or []) + P[k]
+            for role, labels in (P.get("role_labels") or {}).items():   # SP11: a study's own button labels
+                for r in T.get("roles") or []:
+                    if r.get("id") == role:
+                        r["match"] = list(r.get("match") or []) + [x for x in labels if x not in (r.get("match") or [])]
         _cache["T"] = T
         _cache["mtime"] = m
     return _cache["T"]
@@ -328,6 +332,24 @@ def _s7(c):
     return None
 
 
+@rule("R-S16")
+def _s16(c):
+    """AA1-AA5 (2026-12-20, rows KIT_accept_rows.md AD3): a block done by its check, whose last action (the newest
+    build of its artifacts) is newer than its Accept and than the step's approval, waits for an Accept: 'to accept'
+    (the panel's 'review'), flagged as the operator's own (own_accept), not the AI agent's result."""
+    aa = c.get("accept_after") or {}
+    if c.get("st") != "done" or not aa or aa.get("exempt") or not aa.get("last"):
+        return None
+    last, slack = float(aa["last"]), 5.0
+    if last <= max(float(aa.get("accepted") or 0), float(aa.get("approved") or 0)) + slack:
+        return None
+    import time as _t
+    c["st"], c["own_accept"] = "review", True
+    c["line"] = (f"done {_t.strftime('%m-%d %H:%M', _t.localtime(last))}: look at the result, then press Accept  ·  "
+                 + str(c.get("line") or ""))
+    return True
+
+
 @rule("R-S12a")
 def _s12a(c):
     sq = c.get("seq")
@@ -382,6 +404,8 @@ def _s13(c):
     e = c.get("entry") or {}
     if c["st"] == "done" and e.get("state") == "done" and e.get("by"):
         who = "AI agent, accepted by you" if e["by"] == "agent" else "marked done by you"
+        if str(e.get("accepted_by") or "").startswith("AI agent acting"):     # AD7: say who pressed it
+            who = "accepted by the AI agent as the operator, on your word"
         when = e.get("accepted") or e.get("date", "")
         c["line"] = (c["line"] + " · " if c["line"] else "") + f"{who} {when[5:]}"
         return True
@@ -560,6 +584,9 @@ def _t5(p, s):
 
 @rule("R-T6")
 def _t6(p, s):
+    if s["st"] == "review" and s.get("own"):          # R-S16 (2026-12-20): the operator's own action
+        return _t(s["bid"], "next", "Accept", (f"Next: block {s['bid']} is done - look at the result, then press "
+                                               "'Accept'."))
     if s["st"] == "review":
         return _t(s["bid"], "next", "Accept", (f"Next: block {s['bid']} - the AI agent finished. Read its result, then "
                                                "press 'Accept' (or send it back)."))
@@ -688,6 +715,9 @@ def activation(s, ref=False):
     ts = table_state(s)
     row = next((x for x in T["step_states"] if x["state"] == ts), {"active": ["look"]})
     act = set(row["active"])
+    own_accept = bool(s.get("operator_only")) and ts in ("waiting", "out of date", "set aside", "check disagrees")
+    if own_accept:                                    # R-A11 (2026-12-20): an operator-only block's own Accept
+        act.add("accept")
     roles = {}
     for r in [x["id"] for x in T["roles"]]:
         if ref and r not in ("look", "earlier", "redo-block"):
@@ -699,7 +729,7 @@ def activation(s, ref=False):
         elif ts in ("running", "with the AI agent") and r not in ("look", "stop-ai", "earlier"):
             roles[r] = (False, "Wait: " + ("running" if ts == "running" else "with the AI agent"), "R-A6")
         elif r in act:
-            roles[r] = (True, "", "R-A2")
+            roles[r] = (True, "", "R-A11" if (own_accept and r == "accept") else "R-A2")
         else:
             roles[r] = (False, f"Not now: the step is '{ts}'", "R-A2")
     return {"state": ts, "roles": roles}
@@ -747,7 +777,7 @@ def button_state(ans, label, role=None, run_perm=None, results_line=False, seq=N
     return a, why, rid
 
 
-for _a in ("R-A1", "R-A2", "R-A3", "R-A4", "R-A5", "R-A6", "R-A7", "R-A8", "R-A9", "R-A10"):
+for _a in ("R-A1", "R-A2", "R-A3", "R-A4", "R-A5", "R-A6", "R-A7", "R-A8", "R-A9", "R-A10", "R-A11"):
     _RULES.setdefault(_a, lambda c, *a: None)          # one function (activation / button_state); listed for coverage
 
 

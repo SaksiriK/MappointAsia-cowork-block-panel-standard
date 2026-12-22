@@ -30,7 +30,21 @@ QUEUE = os.environ.get("DSM_VIEW_QUEUE", "")
 HEARTBEAT = os.path.join(QUEUE, "qgis_listener.alive")
 # view_bridge.LISTENER_VERSION must match; a QGIS started with an older listener is reported to the operator
 # (close QGIS once, the next "Show in QGIS" reopens it with this code)
-LISTENER_VERSION = 53
+LISTENER_VERSION = 55
+# v54 (2026-12-22, rows KIT_qgis_listener QL1): the heartbeat also carries a fingerprint of this code, so the bridge
+# sees a changed listener without a version bump
+
+
+def _code_hash():
+    import hashlib
+    try:
+        with open(os.path.join(os.environ.get("COWORK_VIEWERS") or "", "qgis_listener.py"), "rb") as f_:
+            return hashlib.sha1(f_.read()).hexdigest()[:8]
+    except OSError:
+        return "none"
+
+
+CODE_HASH = _code_hash()
 
 # the shared palette (v37, 2026-12-06, operator: blue is for the channel vectors only; QGIS and the 3D view use the
 # same colours): common/cowork_ui/palette.json, its path passed by view_bridge as COWORK_PALETTE
@@ -1981,7 +1995,9 @@ def _any_helper():
     passed by view_bridge when it starts QGIS (COWORK_PYTHON), the rest is where it always is."""
     py = os.environ.get("COWORK_PYTHON") or ""                 # SP5: no fixed Python, no fixed site file name
     cp = next(iter(sorted(glob.glob(os.path.join(_SITE, "*site.json")))), "")
-    br = os.path.join(os.path.dirname(os.path.abspath(__file__)), "view_bridge.py")
+    # QGIS runs this file with --code: no __file__ here (NameError on every right-click 3D / QT Modeler, 2026-12-22);
+    # the bridge passes its folder as COWORK_VIEWERS (v53)
+    br = os.path.join(os.environ.get("COWORK_VIEWERS") or "", "view_bridge.py")
     if not os.path.exists(br):
         br = os.path.join(_DSM, "tools", "view_bridge.py")
     if os.path.exists(py) and os.path.exists(cp) and os.path.exists(br):
@@ -2250,7 +2266,7 @@ def tick():
     for q_ in qs:                                # v43: a heartbeat in every queue this QGIS serves
         try:
             with open(os.path.join(q_, "qgis_listener.alive"), "w") as f:
-                f.write(f"{os.getpid()} v{LISTENER_VERSION}")
+                f.write(f"{os.getpid()} v{LISTENER_VERSION} h{CODE_HASH}")
         except OSError:
             pass
     try:                                         # where the bridges of other workflows find this QGIS
@@ -2335,14 +2351,65 @@ def tick():
 
 
 _n_tick = 0
+_STATE_KEYS = ("_CUR", "_REV", "_DOCK", "_IDX")
 
-if QUEUE and os.path.isdir(QUEUE):
-    iface.mainWindow().setWindowTitle("QGIS - city DSM viewer (layers added from the step panels)")
-    open_base()
+
+def start(first=True, state=None):
+    """CS3: start serving the panels. first: a new QGIS (title, base layers); else a reload in the same QGIS, with
+    the state of the listener it replaces (reviews, docks, the right-click index)."""
+    global _dsm_view_timer, _rev_hooked
+    if first:
+        iface.mainWindow().setWindowTitle("QGIS - city DSM viewer (layers added from the step panels)")
+        open_base()
+    for k in _STATE_KEYS:
+        if state and k in state:
+            globals()[k].clear()
+            globals()[k].update(state[k])
     _menu()
     _order_menu()
     iface.mapCanvas().contextMenuAboutToShow.connect(_any_menu)     # v40: right-click on any feature of ours
+    if _REV:
+        iface.mapCanvas().contextMenuAboutToShow.connect(_rev_menu)
+        _rev_hooked = True
     _dsm_view_timer = QTimer(iface.mainWindow())
     _dsm_view_timer.timeout.connect(tick)
     _dsm_view_timer.start(1500)
     tick()
+
+
+def stop():
+    """CS3: undo start() (timer, menus, the 'Layer order' toolbar, right-click hooks) before a reload; the layers, the
+    reviews' toolbars and keys stay. -> the state for the next start()."""
+    global _rev_hooked
+    try:
+        _dsm_view_timer.stop()
+        _dsm_view_timer.deleteLater()
+    except Exception:  # noqa: BLE001
+        pass
+    for fn in (_any_menu, _rev_menu):
+        try:
+            iface.mapCanvas().contextMenuAboutToShow.disconnect(fn)
+        except Exception:  # noqa: BLE001
+            pass
+    _rev_hooked = False
+    acts = [_CUR.pop("action", None)] + list(_ORDER["acts"].values())
+    for a in acts:
+        if a is not None:
+            try:
+                iface.removePluginMenu("City DSM", a)
+                a.deleteLater()
+            except Exception:  # noqa: BLE001
+                pass
+    _ORDER["acts"] = {}
+    try:
+        from qgis.PyQt.QtWidgets import QToolBar
+        for b in iface.mainWindow().findChildren(QToolBar, "dsm_layer_order"):
+            iface.mainWindow().removeToolBar(b)
+            b.deleteLater()
+    except Exception:  # noqa: BLE001
+        pass
+    return {k: dict(globals()[k]) for k in _STATE_KEYS}
+
+
+if QUEUE and os.path.isdir(QUEUE) and not os.environ.get("COWORK_LISTENER_BOOT"):
+    start()                                      # CS4: started directly (--code qgis_listener.py, the old way)

@@ -1,7 +1,9 @@
 # QGIS — bridge, listener, styles, review lists, right-click
 
 ## Start
-- `<QGIS bin>\qgis-ltr.bat --code <tools>\qgis_listener.py` with env `DSM_VIEW_QUEUE=<site>\view_requests`,
+- `<QGIS bin>\qgis-ltr.bat --code <viewers>\qgis_listener_boot.py` (since 2026-12-22: the starter loads the listener
+  as a module and reloads it in place when its files change; the old `--code qgis_listener.py` still works, without
+  the reload) with env `DSM_VIEW_QUEUE=<site>\view_requests`,
   `COWORK_PALETTE=<shared>\palette.json`, `COWORK_PYTHON=<workflow python>`. Never `qgis-ltr-designer.bat`.
 - One QGIS: a `qgis_starting` marker (some minutes) prevents a second launch; heartbeat
   `view_requests\qgis_listener.alive` = `pid vN`, touched every 1.5 s. If a request stays "queued" with no fresh

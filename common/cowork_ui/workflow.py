@@ -16,7 +16,7 @@ Gating: approved steps and the next step open fully; later steps open "look ahea
 
 Files (in the workflow's site folder):
     <remarks file>              remarks and recommendations (EN/TH), open / done / not now, with the operator's comment
-    agent\agent.alive           touched by the AI agent's watcher while a session is open (connected indicator)
+    agent\agent.alive           written by the AI agent's watchdog (agent_watch.py) every 30 s while a session runs it (connected indicator)
     agent\requests\*.json       "Let the AI agent do it": action, scope, status queued -> working -> done / failed / revoked
     agent\activity.jsonl        what the AI agent ran: time, step, what, command, status, result, log
     <step folder>\blocks.json   the step's blocks a, b, c ... (who does each, done / accepted)
@@ -638,6 +638,11 @@ def main(argv=None):
     pt.add_argument("button", nargs="?", default="", help="the button's label (or part of it)")
     pt.add_argument("--why", default="", help="why this button, in plain words")
     pt.add_argument("--clear", action="store_true", help="take the pointer away")
+    ac = sub.add_parser("accept", help="AA4 / AD7: the AI agent presses a block's Accept as the operator, ONLY on the "
+                                       "operator's word in chat (quoted in --word)")
+    ac.add_argument("step")
+    ac.add_argument("bid")
+    ac.add_argument("--word", required=True, help="the operator's own words that told the AI agent to do it")
     o = ap.parse_args(argv)
     cfg = json.load(open(o.config, encoding="utf-8"))
     if o.cmd == "status":
@@ -678,6 +683,31 @@ def main(argv=None):
                 print("NOT pointed: " + why_)
                 return 1
             print(attention.point(agent_dir(cfg), o.step, o.bid, o.button, o.why))
+    elif o.cmd == "accept":                      # AD7 (rows KIT_accept_rows.md, 2026-12-20)
+        word = " ".join(str(o.word).split())
+        if len(word) < 2:
+            print("NOT accepted: quote the operator's words (--word)")
+            return 1
+        try:
+            shown = json.load(open(os.path.join(os.path.dirname(blocks_path(cfg, o.step)), "blocks_shown.json"),
+                                   encoding="utf-8"))
+        except (OSError, ValueError):
+            shown = {}
+        st_ = (shown.get("states") or {}).get(o.bid)
+        if st_ != "review":
+            print(f"NOT accepted: block {o.step} {o.bid} is '{st_}' in the panel's last refresh, not 'to accept' "
+                  "(an Accept that runs an action of its own is pressed on screen)")
+            return 1
+        by = f"AI agent acting as the operator, on the operator's word: {word}"
+        prev = (blocks(cfg, o.step) or {}).get(o.bid, {})
+        set_block(cfg, o.step, o.bid, state="done", by="agent" if prev.get("state") == "review" else "operator",
+                  accepted=time.strftime("%Y-%m-%d %H:%M"), accepted_t=time.time(), accepted_by=by)
+        try:
+            from cowork_ui import panel_common as _pc
+        except ImportError:
+            import panel_common as _pc
+        _pc.record_accept(cfg, o.step, o.bid, by)
+        print(f"accepted {o.step} {o.bid} - {by}")
     elif o.cmd == "block":
         ab = lambda p: os.path.abspath(p).replace("\\", "/") if p else p  # noqa: E731 - 2026-12-09: absolute, the
         #                                                    viewers run in other folders (QGIS could not open it)

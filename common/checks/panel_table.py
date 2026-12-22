@@ -82,6 +82,28 @@ def bare_runs(fn):
             found.append("a 'run' button")
         stack += [k for k in c.co_consts if hasattr(k, "co_code")]
     return found
+def accept_state(b, approve, S, n_arts, labels=None, grey=None):
+    """S16 (2026-12-20, rows KIT_accept_rows.md AD8): (value, why) - an Accept after the block's action: the kit's
+    rule R-S16 when the block is not exempt and has artifacts in the register (it sees the action)."""
+    from cowork_ui import panel_common as _pc
+    if approve:
+        return ("n/a", "the Approve block (its Approve is the acceptance)")
+    ex = _pc.accept_exempt(b)
+    if ex:
+        return (("yes" if ex == "its own Accept" or "sequence" in ex or "Mark done" in ex else "n/a"), ex)
+    acting = bool(b.get("builds") or bare_runs(b.get("body")) or S.get("S3", ("",))[0] == "yes" or b.get("shows")
+                  or "review" in str(b.get("title", "")).lower())
+    if not acting:
+        return ("n/a", "no action")
+    if n_arts:
+        drawn = list(labels or []) + list(grey or [])
+        if labels is not None and grey is not None and not any(str(x).startswith("Accept") for x in drawn):
+            return ("NO", "no Accept button drawn (AA1 / AD10: always there, grey with the reason)")
+        return ("yes", f"the kit's Accept after the action (R-S16; {n_arts} artifact(s) in the register)"
+                + ("" if grey is not None else "; drawn not known yet"))
+    return ("NO", "no artifact in the register: the Accept cannot see the action (declare what it makes)")
+
+
 NO_ARTIFACT_WORDS = ("approve", "review", "check", "decide", "accept", "look", "confirm", "explain", "choose",
                      "compare", "hand-over", "card", "in ras mapper", "hotspots")
 
@@ -177,7 +199,41 @@ def covered(header_cols, bid):
     return False
 
 
+def script_state(cfg, cfg_path, step_id, bid, cache):
+    """S17: (value, why) - the block's state from block_status.step (the calculation the panel draws from), and, for
+    an open panel, whether its last drawing agrees."""
+    from cowork_ui import block_status as _bs
+    from cowork_ui import workflow as _wf
+    if step_id not in cache:
+        try:
+            cache[step_id] = {x["bid"]: x for x in _bs.step(cfg, os.path.abspath(cfg_path), step_id)}
+        except KeyError:
+            cache[step_id] = None
+        except Exception as ex:  # noqa: BLE001
+            cache[step_id] = str(ex)[:100]
+    got = cache[step_id]
+    if got is None:
+        return ("n/a", "a panel without blocks: its step status only")
+    if isinstance(got, str):
+        return ("NO", "the status script fails on this step: " + got)
+    x = got.get(bid)
+    if x is None:
+        return ("NO", "the status script does not see this block")
+    folder = os.path.dirname(_wf.blocks_path(cfg, step_id))
+    try:
+        import time as _t
+        if _t.time() - os.path.getmtime(os.path.join(folder, "panel.alive")) < 120:
+            d = (json.load(open(os.path.join(folder, "blocks_shown.json"), encoding="utf-8")).get("states") or {}
+                 ).get(bid)
+            if d is not None and d != x["st"]:
+                return ("NO", f"the open panel drew '{d}', the status script says '{x['st']}'")
+    except (OSError, ValueError):
+        pass
+    return ("yes", f"block_status: {x['label']}")
+
+
 def audit(cfg, cfg_path, only=None):
+    _bs_cache = {}
     T = load()
     cowork_paths.setup(dsm=False)
     import status_db
@@ -462,6 +518,13 @@ def audit(cfg, cfg_path, only=None):
                                       ref=shown.get("mode") == "reference", known="gated" in shown)
             # S15 (2026-12-15, §3c, rows KIT_standard_audit_rows.md P1-P4): the picture follows the block
             S["S15"] = picture_state(bid, sid, b, approve)
+            # S16 (2026-12-20, rows KIT_accept_rows.md AA1-AA7): an Accept after the action
+            S["S16"] = accept_state(b, approve, S, len(controller.block_artifacts(reg, bid, sid)) if reg else 0,
+                                    labels, (shown.get("grey") or {}).get(sid) if "grey" in shown else None)
+            # S17 (2026-12-20, rows KIT_status_script_rows.md BS1-BS9): the state comes from the one status script
+            S["S17"] = script_state(cfg, cfg_path, bid, sid, _bs_cache)
+            # S18 (2026-12-22, rows KIT_code_sync_rows.md CS1-CS8): an open panel of the step runs the code on disk
+            S["S18"] = code_state(bid)
             for k in list(S):
                 S[k] = mark(where, k, *S[k])
             rows_s.append((where, b["title"], S))
@@ -469,6 +532,30 @@ def audit(cfg, cfg_path, only=None):
                 if v == "NO":
                     gaps.append((where, k, why))
     return T, rows_b, rows_s, gaps, W
+
+
+def code_state(sid):
+    """S18: (value, why). The open panels of a step (code_sync's register) and whether their code is older than the files."""
+    try:
+        import code_sync
+    except ImportError:
+        sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        import code_sync
+    mine = []
+    for r in code_sync.running():
+        if r.get("kind") != "panel":
+            continue
+        argv = [str(x) for x in r.get("argv") or []]
+        name = os.path.basename(r.get("script") or "").lower()
+        if (name.startswith(sid.lower() + "_") or
+                any(x == "--step" and i + 1 < len(argv) and argv[i + 1] == sid for i, x in enumerate(argv))):
+            mine.append(r)
+    if not mine:
+        return "n/a", "no panel of this step open"
+    old = [r for r in mine if r.get("old")]
+    if old:
+        return "NO", f"open panel (pid {old[0]['pid']}) runs older code: {old[0]['old']} changed since; Reopen it"
+    return "yes", f"{len(mine)} open panel(s) on the code on disk"
 
 
 def drawn_vs_table(T, sid, st, labels, entry, approve, gated=None, ref=False, known=True):

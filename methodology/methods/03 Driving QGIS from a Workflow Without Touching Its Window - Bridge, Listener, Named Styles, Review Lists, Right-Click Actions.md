@@ -32,6 +32,12 @@ clicking or typing in the QGIS window. Written 2026-12-06 from the Thung Song DS
 - **Version handshake:** `LISTENER_VERSION` is a constant in both the listener and the bridge. When the listener
   code changes, bump both; the bridge then tells the operator "close QGIS once", and the next request starts QGIS
   with the new code. QGIS loads the listener only at start.
+- **Code fingerprint (2026-12-22):** the heartbeat also carries a fingerprint of the listener's code
+  (`pid vNN hXXXXXXXX`); the bridge compares it with the file on disk, so a change without a version bump is caught
+  too (a QGIS started at 09:01 kept a 09:38 fix out and every panel called it current).
+- **Reload in place (2026-12-22, rows KIT_code_sync CS3):** QGIS loads the small starter `qgis_listener_boot.py`; it
+  imports the listener as a module (`start()` / `stop()`), and every 3 s reloads it when one of its files changed.
+  The layers, the map and the window stay; closing QGIS is needed only for a QGIS started the old way.
 
 ## 4. Layers and named styles
 

@@ -22,7 +22,7 @@ Each run keeps its findings in docs\audits\last_<flood|dsm>.json and prints what
 before, so a periodic audit reports only the difference (CLAUDE.md "Dependency audit").
 
     python common\checks\audit_dependencies.py --config pipeline\site.json            the audit (flood)
-    python common\checks\audit_dependencies.py --config dsm\sites\thung_song\dsm_site.json   (city DSM)
+    python common\checks\audit_dependencies.py --config <workflow>\sites\<site>\<site file>.json   (city DSM)
     ... --md docs\audits\dependency_audit_<date>.md                                    + a report for the operator
 
 Exit code 0 = no FAIL (WARNs may remain), 1 = FAIL. Reads only; changes nothing.
@@ -102,7 +102,7 @@ def audit(cfg, cfg_path):
                 add("C", "FAIL", aid, f"made by {step} block '{block}', which the step does not have ({', '.join(bids)})")
         elif blocks and step not in blocks and step not in rel["link_steps"]:
             add("C", "WARN", aid, f"made by step '{step}', which has no block definitions")
-    # C-chain (Surface Chain Standard §0, rule 0.2; 2026-12-17): a workflow that declares its kept surfaces in order
+    # C-chain (Panel Standard §3e, cumulative building; 2026-12-17): a workflow that declares its kept surfaces in order
     # (Workflow.surface_chain = [(step, artifact), ...]) must build each one on the one before; a step added later is
     # put into the chain, never run beside it
     chain = list(getattr(wf.DEF, "surface_chain", None) or [])
@@ -220,6 +220,26 @@ def audit(cfg, cfg_path):
     owed = [r for r in reg.values() if r.get("owed")]
     for r in owed:
         add("S", "WARN", r["id"], f"OWED ({r['step']} {r['block']}): {r['state']} - {r.get('why', '')[:140]}")
+
+    # ---------------------------------------------------------------- K the step packages (rows KIT_step_package_rows.md SP7)
+    try:
+        for s_ in wf.STEPS:
+            sid, fold = s_[0], os.path.join(cfg["out_dir"], s_[1])
+            if not os.path.exists(os.path.join(fold, "approval.json")):
+                continue
+            q = os.path.join(fold, f"{sid}.qgz")
+            if not os.path.exists(q):
+                add("K", "WARN", sid, "approved, but no QGIS package yet (make it with the panel's 'QGIS package' "
+                                      f"button or step_package.py --step {sid})")
+                continue
+            newer = [r["title"][:50] for r in reg.values() if r.get("step") == sid and r.get("path")
+                     and not str(r["path"]).endswith(".qgz") and os.path.exists(str(r["path"]).split("|")[0])
+                     and os.path.getmtime(str(r["path"]).split("|")[0]) > os.path.getmtime(q) + 60]
+            if newer:
+                add("K", "WARN", sid, f"the QGIS package is out of date ({len(newer)} result(s) newer, e.g. "
+                                      f"{newer[0]}): make it again")
+    except Exception as e:  # noqa: BLE001 - never stops an audit
+        add("K", "INFO", "packages", f"the package check did not run: {e}")
 
     # ---------------------------------------------------------------- P panels
     if not blocks:

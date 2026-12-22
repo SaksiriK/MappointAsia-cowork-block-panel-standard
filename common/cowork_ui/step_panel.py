@@ -86,7 +86,7 @@ class StepDef:
         return ""
 
 
-def headless_blocks(cfg, D, cfg_path="site.json"):
+def headless_blocks(cfg, D, cfg_path="site.json", blocks=None):
     """A StepDef's blocks without a window (the real check helpers - file_check, approve_check ... - and no widgets):
     for the checks and the dependency audit (Workflow.block_defs)."""
     class _Job:
@@ -103,7 +103,13 @@ def headless_blocks(cfg, D, cfg_path="site.json"):
 
         def __getattr__(self, k):                  # widget helpers the bodies use: nothing to draw here
             return lambda *a, **kw: None
-    return D.blocks(_P())
+    from cowork_ui import panel_common as pc
+    P_ = _P()
+    P_.blocks = blocks          # BS2: block_status's stand-in (defs, states as worked out, ticks, approval_stale)
+    defs = pc.operator_only(D.blocks(P_))      # AN1: as the panel sees them
+    if blocks is not None:
+        blocks.defs = defs
+    return defs
 
 
 class Panel:
@@ -570,9 +576,16 @@ class Panel:
         pend_p = os.path.join(self.D.folder, "approval_pending.json")
         a = _read(ap_)
         t = lambda p: os.path.getmtime(p) if os.path.exists(p) else None          # noqa: E731
-        if self.blocks is None:         # headless (the audit reads the blocks without a window): the recorded facts only
+        if self.blocks is None:         # headless, or the panel's first drawing (before P.blocks is linked): the
+            stale = ""                  # recorded facts - BS1 (2026-12-20): the stale reason from the record too, so
+            if a and not a.get("imported"):     # the first drawing and the status script give the same state
+                try:
+                    import controller
+                    stale = controller.approval_stale(controller.status(self.cfg), self.D.sid, ap_)
+                except Exception:  # noqa: BLE001
+                    stale = ""
             return dict(approved_at=t(ap_) if a else None, approved_imported=bool((a or {}).get("imported")),
-                        pending_at=t(pend_p), left=[], stale_why="", reference=False)
+                        pending_at=t(pend_p), left=[], stale_why=stale, reference=False)
         stale = self.blocks.approval_stale() if a and not a.get("imported") else ""   # may switch to work mode
         left = []
         for b_ in self.blocks.defs:
@@ -675,12 +688,39 @@ class Panel:
                                   **((extra() if callable(extra) else extra) or {}))
             if after:
                 after(a)
+            try:                                  # SP5a: every approved step gets its QGIS package
+                make_package(self.D, self.cfg_path)
+            except Exception:  # noqa: BLE001
+                pass
             self.refresh()
             self.hdr.apply()
-            messagebox.showinfo("Approved", f"{self.D.sid} approved.", parent=self.root)
+            messagebox.showinfo("Approved", f"{self.D.sid} approved. Its QGIS package ({self.D.sid}.qgz) is being "
+                                            "made; the overview's 'Step packages (QGIS)' lists it.", parent=self.root)
         self.note(f, text or "Your decision that this step is good enough to build on. It records the result and "
                              "whether it follows the recommendation.")
         pc.approve_button(f, f"Approve {self.D.sid}", approve, can=can).pack(anchor="w", pady=4)
+
+
+def make_package(D, cfg_path, wf_def=None):
+    """KIT step package (rows KIT_step_package_rows.md SP5): <step id>.gpkg + .qgz and the index page, in the
+    background (never holds up the panel or the approval)."""
+    import subprocess
+    env = dict(os.environ)
+    try:
+        from cowork_ui import workflow as _wf
+        mod = type(wf_def or _wf.DEF).__module__.split(".")[-1]
+        if mod not in ("workflow", "__main__"):
+            env["COWORK_WORKFLOW"] = mod
+    except Exception:  # noqa: BLE001
+        pass
+    sp_ = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "viewers", "step_package.py")
+    log = os.path.join(D.folder, f"{D.sid}_package.log")
+    ctl = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "status", "controller.py")
+    env["COWORK_NO_AFTER_RUN"] = "1"
+    return subprocess.Popen([sys.executable, ctl, "--config", os.path.abspath(cfg_path), "run", "--by", "operator",
+                             "--", sp_, "--config", os.path.abspath(cfg_path), "--step", D.sid],   # SP6: lineage
+                            env=env, stdout=open(log, "w", encoding="utf-8"), stderr=subprocess.STDOUT,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def approve_block(P, bid, upto, **kw):
@@ -733,6 +773,15 @@ def panel(cfg_path, D, mode=None):
     top = ttk.Frame(right)
     top.pack(fill="x")
     pc.explain_buttons(top, D.doc or D.sid, D.live)
+
+    def _pkg():                                   # SP5b: the QGIS package any time (a working copy)
+        try:
+            make_package(D, cfg_path)
+            status.config(text=f"{D.sid}: the QGIS package ({D.sid}.gpkg + {D.sid}.qgz) is being made in the "
+                               "background; the overview's 'Step packages (QGIS)' page lists it when done.")
+        except Exception as e:  # noqa: BLE001
+            status.config(text=f"QGIS package not started: {e}")
+    ttk.Button(top, text="QGIS package", command=_pkg).pack(side="left", padx=(8, 0))
 
     def redraw():
         ax.clear()

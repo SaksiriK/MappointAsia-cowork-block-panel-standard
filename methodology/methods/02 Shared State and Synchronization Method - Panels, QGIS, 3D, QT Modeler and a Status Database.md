@@ -31,7 +31,8 @@ All per site, in the step's folder `sites\<site>\Dn_<name>\` or the site folder:
 | `status.db` (SQLite, WAL) | status register | `artifact` (id, title, step, block, path, inputs, users, action, built, state, why, owed), `build` (artifact, at, by, note, input times), `check` (each status run) | overview "Owed actions", handover table |
 | `palette.json` (shared code) | by hand | every colour (see document 05) | QGIS listener, 3D viewer, builders |
 | `view_requests\*.json` | viewer bridge | `viewer`, `action`, `layers` (`id`, `name`, `path`, `kind`, `style`, `visible`), `status` queued→shown/failed | QGIS listener |
-| `view_requests\qgis_listener.alive` | QGIS listener (every 1.5 s) | `pid vN` (the open QGIS and its listener version) | bridge |
+| `view_requests\qgis_listener.alive` | QGIS listener (every 1.5 s) | `pid vN hHASH` (the open QGIS, its listener version and the fingerprint of the listener code it runs) | bridge |
+| `%LOCALAPPDATA%\cowork\running\<pid>.json` | every long-running program that loads kit code, at start (`common\code_sync.py`) | kind (panel, overview, qgis, helper, watchdog), script, arguments, start time, the project files it loaded with size and time | status script ("Reopen these"), audit S18, the program itself (older-code line, reload, restart) |
 | `agent\requests\*.json`, `agent.alive`, `activity.jsonl` | panel, AI agent | requests (queued→working→done/failed/revoked), heartbeat, what the agent ran | agent's watcher, panel console, overview |
 | 3D: `clouds.json`, `goto.json`, `channels.json`, `changes.json` | 3D viewer tools | 3D copies (`built`: source time per layer), the spot to fly to, vectors with status, late changes | 3D page (re-reads every few seconds) |
 
@@ -104,6 +105,12 @@ All per site, in the step's folder `sites\<site>\Dn_<name>\` or the site folder:
 15. **Every run is recorded** by the controller (`controller.py run --by ... -- <engine>`), so the event table knows
     what it started from. A dependency audit (relationship, lineage, status, panels) runs at session start, after
     every mechanism change and before approvals; it reports only what is new.
+17. **No program runs older code than the files without saying so (code sync, 2026-12-22).** Every program loads its
+    code once at start and keeps it while it runs, so a kit change does not reach an open panel, overview, QGIS,
+    page helper or watchdog. Each registers the files it loaded; a changed file is seen within seconds; QGIS
+    reloads its listener in place, a panel shows "older code" with Reopen, a program with no window restarts
+    itself, and the status script lists the rest. A hand-kept version number is never the test (it was skipped
+    once and nothing noticed). An engine run keeps the code it started with.
 16. **Before rerunning a model,** check whether its inputs actually changed. Example: a model's reference lines were
     rewritten byte-for-byte identical, so the run still held; only the check that labels its results was run again.
 
@@ -156,6 +163,8 @@ status per file) and each shared piece forced a pass through every panel.
 - Edits made inside the modelling application (e.g. terrain modifications in RAS Mapper) are not read back unless
   a reader for them is built; keep one source for the ground.
 - Pictures drawn inside panels (matplotlib) need the palette too.
+- Code sync sees only the programs that register: a window opened before its kind was registered, or a new kind of
+  long-running program added without its registration, is invisible to it (rule R-C5).
 
 ## 9. Reference implementation (Thung Song, 2026)
 

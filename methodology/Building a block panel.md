@@ -85,10 +85,15 @@ Run them before saying a Block is ready, and report them to the operator in plai
 | Viewers | `python dsm\tools\viewer_features.py --check` | 0 gaps |
 | Look and feel | `python common\checks\look_and_feel.py --check` | the document matches the code |
 | Panel Table document | `python common\checks\panel_table.py standard --check` | the document matches the table |
+| Code sync (S18) | `python common\code_sync.py list` (also in every `block_status.py` report) | no program marked OLD; reopen what you started, tell the operator about the rest |
 | Screen look (S12) | open the panel, look at each changed step, `panel_table.py screen --config <cfg> "<Block> <step>" --ok --note "..."` | the button to press is the obvious one and framed; labels say what they do; nothing cut off |
 
 A test panel built hidden must not leave marks: it writes `blocks_shown.json`, and anything faked for a test stays
-in memory. Panels opened before a code change keep running the old code until they are reopened.
+in memory. Panels opened before a code change keep running the old code until they are reopened: since 2026-12-22
+they say so themselves (an orange "older code" line with Reopen) and the status script lists them (code sync,
+rules R-C1 to R-C5). After every kit change, run `code_sync.py list` before trusting any open panel, and before
+operating one for a screen check. A new kind of long-running program (a viewer, a helper, a server) is built with
+its registration (`code_sync.register`) and its reaction (reload, older-code line, or restart).
 
 ## 4. After building: the rows say what was built
 

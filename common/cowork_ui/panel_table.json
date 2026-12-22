@@ -1,7 +1,7 @@
 {
  "title": "Cowork Panel Table",
  "version": "3",
- "date": "2026-12-10",
+ "date": "2026-12-22",
  "purpose": "The written table every cowork Block and step is built from and audited against (operator, 2026-12-10: \"I want development to be based on a written table which I can also request to see ... as each block is developed, it can be used to audit to make sure nothing gets forgotten\"). The panel is the interface of the tables; nothing in a panel is decided outside them. The AI agent designs and improves this table as the work goes on; every change is logged below.",
  "words": [
   [
@@ -263,6 +263,27 @@
    "what": "a block that makes or decides something has a picture of its own on the panel map (Panel Standard §3c): its 'picture' (ax, P) draws what it makes, coloured by class or by who decided, with a counted legend, or a 'need ...' hint when not built; or 'n/a: why' when the map cannot show it. The step's draw is the overview (all blocks closed). The Approve block: n/a",
    "check": "auto:picture",
    "since": "2026-12-15"
+  },
+  {
+   "id": "S16",
+   "name": "An Accept after the action",
+   "what": "a block that does an action (a build, a run button of its own, a review list written, a decision) ends with an Accept, pressed by the operator or by the AI agent acting as the operator on the operator's word (outside the panel): the block is green only once an Accept is recorded after its last action; the approval of the step counts as the Accept of every action before it. Exempt: the Approve block, a link-only block that makes nothing, a block whose own button is an Accept (rows KIT_accept_rows.md AA1-AA7)",
+   "check": "auto:accept",
+   "since": "2026-12-20"
+  },
+  {
+   "id": "S17",
+   "name": "Status from the one script",
+   "what": "the block's state, line, gating and owed press come from block_status.evaluate - the one calculation the panel draws from and the command line (block_status.py), the after-run report (controller.py run) and the AI agent read; an open panel's last drawing agrees with it; nothing else works out a state (rows KIT_status_script_rows.md BS1-BS9)",
+   "check": "auto:status_script",
+   "since": "2026-12-20"
+  },
+  {
+   "id": "S18",
+   "name": "The panel runs the code on disk",
+   "what": "an open panel of the step runs the code on disk: when a file it loaded changed, its header shows the orange 'older code' line with Reopen, and the status script lists it; QGIS reloads its listener in place; the helper and watchdogs restart themselves (rows KIT_code_sync_rows.md CS1-CS8, rules R-C1 to R-C5)",
+   "check": "auto:code_sync",
+   "since": "2026-12-22"
   }
  ],
  "roles": [
@@ -281,7 +302,6 @@
     "rebuild",
     "propose",
     "cut ",
-    "burn",
     "extract",
     "apply",
     "check the run",
@@ -329,10 +349,6 @@
     "in qgis",
     "review in qgis",
     "in 3d",
-    "open the structures",
-    "open the city model",
-    "open the geometry",
-    "open the scenario card",
     "open the settings file"
    ]
   },
@@ -383,16 +399,7 @@
     "merge into",
     "use it",
     "ask in the field",
-    "channel seen",
-    "no channel here",
-    "the canal carries it",
-    "the terrain is right",
-    "main scenario",
-    "also run",
     "not now",
-    "flow hydrograph (the water",
-    "flow hydrograph, signed (",
-    "normal depth (the water",
     "clear my mark",
     "take in my qgis decisions",
     "mark all",
@@ -400,31 +407,14 @@
     "the rule's answer for all",
     "to the field for all",
     "undo the last whole-class action",
-    "outside the city boundary: leave to terrain",
-    "decide again outside the city boundary",
-    "clear every obstruction",
-    "it continues (keep it)",
-    "passes along a lower route (no action)",
-    "not a channel",
+    "confirm the marks on the rebuilt items",
     "to the field",
-    "add it to the main channels",
-    "burn through",
-    "burn an open bed",
-    "mapped line is off (no cut)",
-    "culvert line",
-    "2d bridge",
-    "keep the mapped line",
     "keep it as it is",
     "remove it",
     "ok",
     "problem (write a note)",
-    "real channel",
     "draw it",
-    "fine as interpolated",
-    "2d culvert",
-    "nothing here",
-    "real barrier",
-    "remove deck"
+    "nothing here"
    ]
   },
   {
@@ -447,8 +437,7 @@
    "what": "opens another panel (the earlier panel for this part, or another step's panel, which keeps its own lock)",
    "match": [
     "open the earlier panel",
-    "earlier panel",
-    "sources (f0)"
+    "earlier panel"
    ]
   },
   {
@@ -468,16 +457,12 @@
   },
   {
    "id": "edit",
-   "what": "opens an editor or a file for the operator to change (HEC-RAS editor, a settings file)",
+   "what": "opens an editor or a file for the operator to change (a model application's editor, a settings file)",
    "match": [
-    "open in hec-ras",
     "edit",
-    "hec-ras features",
     "settings",
     "add a local file",
-    "add another dem",
-    "digitize a new layer",
-    "canopy heights"
+    "digitize a new layer"
    ]
   }
  ],
@@ -795,9 +780,35 @@
   "R-S2 Stale is derived, never stored: an approval, an acceptance or an 'opened' is stale only when an event or dataset in its lineage is NEWER than it (the events table / register's built times; an 'out of date' input counts as newer). With no newer event or dataset it cannot be stale. A file's modification time without a recorded action is a weak event: close it by recording the build (audit L). One function: approval_state.newer_than (situations F4-S1, F4-S2).",
   "R-S3 Every panel action that others depend on (Make, Open, Ask, Skip, Accept, Approve) writes an event: who, when, and the version of the dataset it acted on, read when the button is pressed. The panel's colours and permissions are derived from these events and the artifact catalog, nothing else.",
   "R-S4 The Approve block's state is ONE function of the events (common\\cowork_ui\\approval_state.approve_state): inputs are the approval event, the approval made ahead, the state of each block before it, the newest event of the step and the reference-view flag; the answer is one of approve_states with its line, whether the button is on, and whether an approval made ahead is now to be written. Panels draw the answer; they do not decide it. Every state of approve_states has a situation (F4-S3 to F4-S10).",
-  "R-W1 Every button press is an event (panel_events.jsonl in the step folder): label, the sequence's wanted button, every block's state, whether the press was the wanted one. R-W2 On every redraw the panel checks itself (panel_events.issues): the sequence wants a button that is missing or off, or a block waits for an AI agent that is not connected; an issue and its end are each written once. R-W3 The watchdog (common\\status\\panel_watch.py) follows the event files and tells the AI agent (Monitor); it only reports, never presses, approves or changes a state. R-W4 A panel registers itself: an open event and a heartbeat (panel.alive, every 5 s) while open, a close event and no heartbeat when closed; the watcher reports opened, closed, and stopped without closing (heartbeat older than 20 s). R-W5 The heartbeat carries the panel's start time; the watcher reports a panel that started before the kit or panel code last changed (PANEL RUNS OLD CODE: reopen it); the overview registers too. Situations F-W1, F-W2, F-W4, F-W5."
+  "R-W1 Every button press is an event (panel_events.jsonl in the step folder): label, the sequence's wanted button, every block's state, whether the press was the wanted one. R-W2 On every redraw the panel checks itself (panel_events.issues): the sequence wants a button that is missing or off, or a block waits for an AI agent that is not connected; an issue and its end are each written once. R-W3 The watchdog (common\\status\\panel_watch.py) follows the event files and tells the AI agent (Monitor); it only reports, never presses, approves or changes a state. R-W4 A panel registers itself: an open event and a heartbeat (panel.alive, every 5 s) while open, a close event and no heartbeat when closed; the watcher reports opened, closed, and stopped without closing (heartbeat older than 20 s). R-W5 (revised 2026-12-22) A panel's code age is code sync's answer (R-C1 to R-C5), not the heartbeat's start time: the start time missed QGIS, the page helper and the watchdogs, and was reported only by a watcher. Situations F-W1, F-W2, F-W4, F-W5.",
+  "R-C1 Code sync (2026-12-22, rows KIT_code_sync_rows.md): no hand-kept version number decides whether a running program is current. A program's code is the list of project source files it has loaded, with size and modified time, taken at start (common\\code_sync.py). R-C2 Every long-running program that loads kit code registers at start (%LOCALAPPDATA%\\cowork\\running\\<pid>.json: kind, script, arguments, start, files) and leaves at a clean exit: step panels and overviews (panel_common.code_sync_bar), the QGIS viewer (qgis_listener_boot.py), the page helper, the watchdogs. An engine run is not registered and never changes code mid-run. R-C3 Each kind reacts by what it can do safely: QGIS reloads its listener in place (stop, reload, start with the state handed over; the layers stay); a panel or overview shows an orange line 'This window runs older code than the files' with Reopen (same program, same arguments); a program with no window (helper, watchdog) restarts itself. R-C4 The status script lists every program on older code ('Reopen these before trusting them'); the AI agent reopens what it started and tells the operator about the rest; a panel's state is not trusted from older code. R-C5 A program that loads kit code is added only with its registration (a new kind of program is a row here first). Checks: S18 (auto:code_sync), §7 item 12."
  ],
  "changes": [
+  {
+   "date": "2026-12-22",
+   "change": "Decide role: 'Confirm the marks on the rebuilt items' (the class box of N1b e, f, g, rows 17 CF1). It had no role, so R-A7 kept it grey for good: after a rebuild the operator could not carry the marks over and the block's Accept stayed grey ('first: the remedies decided'). Also the answers of N1b e and f's direction choices (segment types, structure types, X1 / X2 answers), 15 labels with no role (dry run 2026-12-22 01:59).",
+   "why": "found while the AI agent operated the DSM panels as the operator's QC (operator 2026-12-22: 'operate the panels so that it will be a QC in itself'); N1b g after the open-links rebuild"
+  },
+  {
+   "date": "2026-12-20",
+   "change": "Element S17 'Status from the one script': block_status.py is the only place a block's state is worked out; StepBlocks.refresh draws its answer; controller.py run ends with its chain report (stale approvals, the next press, who and when); block_status_check.py (BS9) checks there is no second calculation.",
+   "why": "operator: 'The block panels status should be a script, not your independent read' ... 'Build it first'"
+  },
+  {
+   "date": "2026-12-20",
+   "change": "Rule R-S16 'an Accept after every action' (state.register): a step done by its check whose last build is newer than its Accept and the approval is 'to accept' until the Accept is pressed; the kit's footer Accept; the command-line accept for the AI agent acting as the operator on the operator's word (rows KIT_accept_rows.md AD1-AD9).",
+   "why": "operator: 'after each action, the accept button is needed ... Build it'"
+  },
+  {
+   "date": "2026-12-20",
+   "change": "New element S16 'An Accept after the action' (rows KIT_accept_rows.md AA1-AA7); the audit reports it per block. The mechanism (the kit's footer Accept, state 'to accept' after an action) waits for the operator's agreement to the rows.",
+   "why": "operator: 'after each action, the accept button is needed. It can be done by the operator or ask Claude to act as operator which is outside the control of the panel. This should be in the rule and when a panel is built use this rule to audit the presence.' F1 f had no Accept unless the AI agent ran it."
+  },
+  {
+   "date": "2026-12-20",
+   "change": "Rule R-A11: an operator-only block's own Accept is active while the block waits for the operator; rows AN1 / AN2 (KIT_activation_rows.md).",
+   "why": "operator, F1 rebuild cowork: 'there [is] no accept in F1 e' - its Accept (the operator's, ai_action never) matched the role 'accept', which the table switches on only in 'to accept' (an AI result waiting), so it was grey in 'waiting for you' since the activation of 2026-12-15."
+  },
   {
    "date": "2026-12-14",
    "change": "New element S13 (a build the register allows, or a clear blocker); the catalog may declare an input as ACCEPTED (built on it as it is); a refused build's button is disabled with the reason (builds_frame).",
@@ -1082,6 +1093,16 @@
    "date": "2026-12-18",
    "change": "SP6: rows_code, exceptions and legacy_bare_runs moved to the project's table (cowork_panel_table.json in the project folder); the kit keeps the standard, the rules engine merges the two (rules_engine.table)",
    "why": "kit split"
+  },
+  {
+   "date": "2026-12-22",
+   "change": "rules R-C1 to R-C5 (code sync); R-W5 revised to use it; step element S18 (auto:code_sync); standard section §7 item 12",
+   "why": "\"How can we implement a version control variables that sync version of all QGIS in the panel\"; \"what else works along this line that needs syncing besides QGIS\"; \"Write rows and build\""
+  },
+  {
+   "date": "2026-12-22",
+   "change": "SP11: 52 study button labels moved from the roles' match lists to the project's table (cowork_panel_table.json role_labels); the edit role's text names no tool",
+   "why": "\"Move them\" (the study's parts out of the standard)"
   }
  ],
  "standard_sections": [
@@ -1191,6 +1212,11 @@
    "check": "this audit (standard coverage A-std) + the checks it lists"
   },
   {
+   "section": "§7 item 12 code sync: no open program runs older code than the files",
+   "check": "S18; code_sync.py list; block_status.py",
+   "id": "S18"
+  },
+  {
    "id": "7a",
    "section": "§7a the periodic dependency audit",
    "check": "audit_dependencies.py"
@@ -1288,6 +1314,12 @@
      "id": "R-S7",
      "when": "the register: an artifact of the step set aside, or out of date while the step shows done / to accept",
      "result": "set aside (not started) / out of date (redo), with the register's reason",
+     "status": "engine"
+    },
+    {
+     "id": "R-S16",
+     "when": "the step's check says done, the step is not exempt (the Approve step, a manual step, its own acceptance action or Accept, a results sequence, a link) and the newest build of its artifacts is newer than its Accept and than the Block's approval",
+     "result": "to accept (the operator's own action): 'done <date>: look at the result, then press Accept'; Accept active and framed; pressed by the operator, or by the AI agent acting as the operator on the operator's word (rows KIT_accept_rows.md AA1-AA7, AD1-AD9)",
      "status": "engine"
     }
    ]
@@ -1456,7 +1488,7 @@
     {
      "id": "R-T6",
      "when": "to accept",
-     "result": "Accept, black",
+     "result": "Accept, black; the line says the AI agent finished, or for the operator's own action (R-S16) that the step is done: look, then Accept",
      "status": "engine"
     },
     {
@@ -1561,6 +1593,12 @@
      "id": "R-A10",
      "when": "a look button its owner shows grey because there is nothing to show yet (no data until built, a viewer not installed)",
      "result": "stays grey with the owner's reason; the engine never switches it on",
+     "status": "engine"
+    },
+    {
+     "id": "R-A11",
+     "when": "an operator-only block (ai=False, AN1) waits for the operator (waiting / out of date / set aside / check disagrees) and has an Accept button of its own",
+     "result": "the Accept is active: it is the block's own press (not the acceptance of an AI result)",
      "status": "engine"
     }
    ]

@@ -42,7 +42,7 @@ Each block is declared as data and drawn by the shared base (`StepBlocks`). Requ
 | `why`, `gives` | why this block, what it gives the next steps (shown first when opened) |
 | `body` | the block's tools: a **run** body (engine buttons), a **review** body (the review list), a **card** body (instruction card for another program, e.g. HEC-RAS, with "Open in …" buttons), or custom |
 | `me`, `ai`, `default` | ticks "I do it" / "AI may do it"; `ai=False` for Approve |
-| `ai_action` | what the AI agent is asked to do (goes into its request) |
+| `ai_action` | what the AI agent is asked to do (goes into its request); a text starting "never" makes the block the operator's only (`ai=False`: the AI tick shows "AI: never (always yours)", and a tick saved earlier no longer makes it wait for the AI agent; 2026-12-20) |
 | `ai_recommended` | text when the AI agent should lead (model tests, runs needing specialist know-how): yellow banner, ticks AI on / I off |
 | `manual` | the operator marks it done (reviews, spot-checks) |
 | **`views`** | **the block's viewer declaration (§3) — required for every block that produces or reviews something; or `"n/a: <why>"`** |
@@ -52,6 +52,42 @@ The last block is always **Approve** (operator only). Blocks run in strict order
 disabled until every block before it is done (green), and **a block is not green while a block before it in
 the same step is not** (it shows "done before, counts again when everything before it is green"; since
 2026-12-09 inside a step as well as across steps).
+
+**An Accept after every action** (operator, 2026-12-20; rows `docs\block_rows\KIT_accept_rows.md` AA1-AA7, audit
+element S16). A block that does an action (a build, a run button of its own, a review list written, a decision) ends
+with an **Accept**: it is green only once an Accept is recorded after its last action. The operator presses it, or
+tells the AI agent in chat to act as the operator at that point ("do it"); that press is outside the panel's
+control and is recorded as the AI agent's, on the operator's word. The step's approval counts as the Accept of every
+action before it. Exempt: the Approve block, a link-only block that makes nothing, a block whose own button is an
+Accept. The audit checks the Accept's presence for every block of a panel when it is built (S16). Built 2026-12-20 (rule R-S16): the
+block shows "done: accept?" with the Accept framed until it is pressed; the AI agent's press, on the operator's word,
+is `workflow.py --config C accept <step> <block> --word "<the operator's words>"`.
+
+**The Accept is always drawn** (operator, 2026-12-21, F5 d; rows `KIT_accept_rows.md` AD10b/AD10c). Every acting block shows its Accept in every state: grey with what comes first beside it ("first: Open the report"), active only in 'to accept'. A block whose results sequence ends in the Accept (report, review, Accept) shows it grey until the sequence reaches it; a remade report asks for 'Open the report' again. The button audit (`activation_dry_run.py`) fails an acting block with no Accept drawn: checking each drawn button's state is not enough, its presence is checked too.
+
+**After an agreed rework, the AI agent re-accepts the earlier steps** (operator, 2026-12-20: "If you have to go back and modify a dataset after we agree, you should accept each of the prior steps"). A change agreed in the current panel that reruns earlier blocks or steps must not send the operator back through blocks already accepted: the AI agent reruns them through the controller, compares each result with the accepted one, and presses each Accept on the operator's standing word (recorded as such). A result that differs beyond the agreed change is shown to the operator first. The step's Approve stays the operator's.
+
+**One status script** (operator, 2026-12-20: "The block panels status should be a script, not your independent
+read"; rows `docs\block_rows\KIT_status_script_rows.md` BS1-BS9, audit element S17). A block's state, line, gating
+and owed press are worked out in ONE place, `common\cowork_ui\block_status.py` (`evaluate`), from the record through
+the rules engine. The panel draws its answer; the command line (`block_status.py --config C [chain | step <id> |
+sync | full]`), the after-run report and the checks use the same function without a window. The AI agent quotes it
+and never pieces a state together from the files. **Every run through `controller.py run` ends with its report**:
+the approvals the run made stale, the next press (the earliest in the chain, with who presses it) and the owed presses
+in chain order, with who built each result and when; a panel whose last drawing differs from it is reported as out
+of sync, never written over. The script never changes a state, an approval or a result. Checked by
+`common\checks\block_status_check.py` (no second calculation; the Approve check reads the states of the same
+evaluation; a stale approval upstream comes first).
+
+**The AI agent's watchdog** (operator, 2026-12-20: "How can we make it persistent like having a watchdog routine
+to check"; rows `docs\block_rows\KIT_agent_watch_rows.md` AW1-AW9). The Claude session working in a folder runs
+`common\cowork_ui\agent_watch.py --config C` in its background (re-armed each time its monitor expires). Every 30 s
+it writes the heartbeat `agent\agent.alive`, so the panels show the AI agent connected exactly while it runs, and it
+prints one line per new request, which wakes the AI agent; requests queued before it started are listed once as
+such. When the session closes the heartbeat stops and the panels say NOT CONNECTED within 2 minutes - the truth.
+It runs nothing and changes nothing. `agent_watch.py --config C status` says whether one runs; the overview and the
+panel headers show "connected (watchdog since HH:MM)" or the last beat. Checked by
+`common\checks\agent_watch_check.py`.
 
 **The workflow interface** (2026-12-09). A workflow gives the shared kit what only it knows, and the kit names
 no project ids:
@@ -80,6 +116,7 @@ Rules:
   x,y · copy lat,lon**, and the right-click in QGIS (§4).
 - The workflow's bridge passes **its own** config and request queue (each workflow has its queue; one QGIS serves all).
 - Every declared layer appears in the generated viewer table with its 3D / QT Modeler counterpart.
+- **A 3D view shows what the step works on** (2026-12-21, rows HL12): the preset names the surface, the line sets on (the project's table may add sets of its own, each with its own tick box and legend part), whether the change labels show and whether the point cloud starts on; the clip box keeps the highest ground inside it whole, also beyond the main ground (the project's table names its other grounds, `box_grounds`; rows M3D4). A view still on an earlier step's preset is a defect.
 
 ### 3a. Builds: every build of data can be viewed, views accumulate (policy, 2026-12-08)
 
@@ -129,6 +166,34 @@ but no data available till the step is done."
   The panel, the overview, the AI agent and the check all read the same rows; a new build output is first added
   to the register's catalog. A build's run button asks the controller's permission (its inputs current) and says
   what it waits for.
+
+### 3d. A saved viewer package per step (operator, 2026-12-22; adapter contract V10; QGIS in the reference)
+
+Every step writes, in its own folder, **`<step id>.gpkg`** (its vector layers, each with its style saved inside) and
+**`<step id>.qgz`** (the project that opens them: one group per block, newest on top, the inputs and the Reference
+group below, rasters at the bottom, relative paths). The layers are the step's declared QGIS layers prepared exactly
+as a live request (§3a: split, ranked, stacked), so the package looks like the live window. Inputs from outside the
+folder and rasters are referenced, not copied. Made by the Approve press, by the **QGIS package** button in the top
+row, and by `common\viewers\step_package.py`; artifact `<step id>_package` in the status register (out of date
+when a step artifact is newer); an approved step without a current package is a WARN in the panel table audit.
+One index page per workflow, `<out_dir>\step_packages.html`, lists every step in order with each package made of it (earlier ones kept in `_packages\<date>`): the audit chronology; its **Open in QGIS** links work through the kit's local helper (`step_package.py serve`). Rows: `docs\block_rows\KIT_step_package_rows.md` (SP1-SP11).
+
+### 3e. Cumulative building: each step builds on the one before (policy, operator 2026-12-17)
+
+"I want each step to build a surface for the next so I can go back and check each step. This should be a policy of
+the cowork steps, cumulative building." It holds for any product made in stages (a surface, an image, a layer set):
+
+1. Every step that changes the product writes **its own version, built on the version of the step before it** in
+   the workflow order. No step starts again from the source or from an earlier version beside another step.
+2. Each step's version is kept (never overwritten by a later step), so the operator can open any step and see the
+   product as it stood after it, and the difference it made.
+3. A step added later into the chain is put **in** the chain: the step after it is changed to read the new version in
+   the same change (its rows, its engine, the catalog). Two steps in parallel on the same input is a fault.
+4. The catalog shows the chain: each version lists the previous one as an input, so a rebuild upstream marks every
+   later version out of date. Checked by the dependency audit (C-chain: the workflow declares its kept versions in
+   order; each but the first has exactly one such input, the one of the step before it).
+
+Worked example: the city DSM chain, `..\examples\flood_dsm\Cowork Surface Chain Standard.md` (in the reference project's `methodology\`, not in the standard repository).
 
 ### 3b. Sources and rerun (2026-12-08)
 
@@ -275,7 +340,9 @@ Rules:
   pointer no longer applies", and the block's own target (red / black frame) shows instead; never nothing.
 - **An answer waiting for Accept comes first in its block** (2026-12-10, operator: F4 d's Accept was under a long
   body, out of sight): in the review state the AI agent's answer, its verdict and Accept / Send back are drawn above
-  the block's tools (builds, tables, charts); otherwise under them (`StepBlocks._footer`).
+  the block's tools (builds, tables, charts); otherwise under them (`StepBlocks._footer`). **And again at the foot**
+  when the block's tools hold an item list or an edit box (2026-12-21, operator on F6 a: "I cannot see one"; kit rows
+  W8 / W12): the same Accept / Send back, same state, under the tools, so the press is where the operator ends the block.
 - **Every step shows its sequence row** (2026-12-10 13:45, operator: "I like the sequence row. It should be standard way to advise the operator to step through therefore it should be in the panel standard"). One row, the step's presses in order: each build that has a run button (§3a; a build without one is not a press), then for a results step Open the report → The review → Accept → Approve <Block>. The current press is yellow with a black frame and its button is framed (red when the step is out of date); the Next line names it; done presses are ticked, a skipped review grey. A step only out of date because its review is stays in the results part (open the new report), never back at the builds. The sequence names the button it frames: if that button is not in the step, the Next line says so - no other button is framed instead. Shown when a step has two presses or more; it replaces the "With the AI agent" row there (one row, one target); both rows have one look (`panel_common.sequence_row`, colours `SEQ_COL`). Rows: F4 section 13.
 - **A results step shows the results sequence** (2026-12-10, operator on F4 d: "report and AI opinion should be a button that pop up the report in a browser. Also in the previous standard, you had highlighted buttons that need to be clicked on and in sequence"; "table and chart should be part of the report, not the panel"). A step that declares `ways` shows **buttons only**: Open the report (English / ภาษาไทย), the viewer (Show in QGIS), the review's line (Open the review, Ask the AI agent to review / Skip the review, Earlier reviews). No results table or chart in the panel: they are in the report (S10 fails on a Treeview or plot canvas in the body). Above them one row, in place of the "With the AI agent" row: **Results: ① Open the report → ② The review → ③ Accept → ④ Approve**, the current one yellow with a black frame, the ones before ticked, a skipped review grey; the attention frames its button. The panel records the report and review opened from its buttons per report stamp (`review_asked.json`: `opened`, `review_opened`, `accepted`); the step is done only once its results are accepted for the current report, so a new report starts again at ①. An early pointer at Accept does not win over ① and ②. Block key `results_seq`; kit `report_review.sequence` / `sequence_row`.
 - **A block's engine runs are builds (§3a), never bare run buttons** (2026-12-10, operator: "the buttons in step d
@@ -447,6 +514,11 @@ Not the developer's judgement: each item is a check with a result, reported to t
 10. **Pointers** only at buttons the step shows (`point` refuses the rest).
 11. **Model runs:** a run step shows the run's statistics and results when it finishes (§5 job life); a rerun is
     started only when an input really changed (geometry, terrain, storm, lines).
+12. **No open program runs older code (2026-12-22, code sync):** every panel, overview, QGIS viewer, page helper
+    and watchdog registers the project files it loaded (`common\code_sync.py`); after a kit change the status
+    script lists "Reopen these before trusting them". QGIS reloads its listener in place (`qgis_listener_boot.py`);
+    a panel shows an orange "older code" line with Reopen; the helper and the watchdogs restart themselves. No hand
+    kept version number decides it (rows `docs\block_rows\KIT_code_sync_rows.md`).
 
 ## 7a. The periodic dependency audit (2026-12-09)
 
@@ -486,6 +558,7 @@ engines, its catalog entries. Reference implementation: Thung Song (DSM and floo
 | 2026-12-15 | §3c audited (S15: each block's `picture`); §7 item 00: the audit checks that every section has a check (A-std). Operator: "this tells me why i keep seeing standards being dropped". |
 | 2026-12-14 | §3c one picture per block; §6e a clear path in every block (blocker line, S13, accepted inputs, autopilot, watcher); §6f the AI decides by class; the surface chain is `Cowork Surface Chain Standard.md`. From N1 i/k, N5, N6. |
 | 2026-12-07 | First version (block `views`, job / AI-request life, acceptance checklist). |
+| 2026-12-22 | §7 item 12: code sync (no open program on older code; QGIS reloads in place). |
 | 2026-12-08 | §3b sources step and source rows (flood F0); Rerun from here / Undo the rerun in the base; a block's bar is made less done by the controller (set aside = not started, out of date = redo). |
 | 2026-12-08 | §6a the status, process and permission controller: an event table with lineage decides status, the next action and what may run / be accepted; file times only for existence and the safety net. First users: flood F1 (block a's builds, F1 e's Accept). |
 | 2026-12-09 | §2 `makes` (each file-making block has its catalog artifact, or says why not), strict order inside a step, the workflow interface (`block_defs`, `OPTIONAL` / `LINK_STEPS` / `BACK_LINKS`; no project ids in the kit); §6a builds recorded with the input versions at their start (panel jobs, `controller.py run`, engines), every panel reads the register in the background. From the first dependency audit. |
@@ -517,3 +590,4 @@ engines, its catalog entries. Reference implementation: Thung Song (DSM and floo
   - §6c: every step shows its sequence row (builds with a run button, then the results presses); the sequence frames only its own button; colours SEQ_COL / BUILD_COL / BUILD_BOX / LINE_COL in the look and feel.
 - 2026-12-15: §6g one source for button states (the record, through the table); audit B15 and S14; §7 item 00.
 - 2026-12-18: §6g in practice (kit rows W10, W11): a stale-approval note clears once the register says the approval holds again; the drawn-buttons record (`blocks_shown.json`) keeps a folded block's old labels only for the same block states and mode (else audit S14 reads a false gap).
+- 2026-12-22: §3d A QGIS package per step (`<step id>.gpkg` + `.qgz`), rows KIT_step_package_rows.md.
